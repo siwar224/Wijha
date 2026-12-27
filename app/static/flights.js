@@ -122,6 +122,7 @@ function renderOffers(answer, brief) {
   const notes = [];
   if (offers.length) {
     if (answer.test_mode) notes.push(element("p", t("flightsTest"), "test"));
+    notes.push(element("p", t("localTimes")));
     if (offers[0].over_budget === null) {
       notes.push(element("p", t("flightsCurrency", { value: offers[0].currency, budget: formatBudget(brief) })));
     }
@@ -145,23 +146,129 @@ function offerCard(offer) {
   return card;
 }
 
+// Every detail below comes from Duffel. A detail it did not send is left out, never guessed.
 function legRow(label, leg) {
-  const row = element("div", "", "leg");
-  const middle = element("span", plural("stops", leg.stops), "stops");
-  row.append(element("span", t(label), "leg-label"), airport(leg.origin, leg.departing_at), middle, airport(leg.destination, leg.arriving_at));
+  const row = element("section", "", "leg");
+  // Missing when the offers were saved by an older version of the page.
+  const flights = leg.flights ?? [];
+  const [first, last] = [flights[0], flights.at(-1)];
+
+  const middle = element("span", "", "journey");
+  if (leg.minutes) middle.append(element("span", formatMinutes(leg.minutes)));
+  middle.append(element("span", plural("stops", leg.stops), "stops"));
+
+  const times = element("div", "", "leg-times");
+  times.append(
+    airport(first?.origin ?? { code: leg.origin }, leg.departing_at),
+    middle,
+    airport(last?.destination ?? { code: leg.destination }, leg.arriving_at, leg.departing_at),
+  );
+  row.append(element("h3", t(label)), times);
+
+  const list = element("ol", "", "leg-flights");
+  flights.forEach((flight, i) => {
+    if (i > 0) list.append(connection(flights[i - 1].destination, flight.origin));
+    const item = flightRow(flight, flights.length > 1);
+    if (item.childNodes.length) list.append(item);
+  });
+  if (list.childNodes.length) row.append(list);
+
+  const bags = formatBags(leg);
+  if (bags) row.append(element("p", bags, "bags"));
   return row;
 }
 
-function airport(code, time) {
-  // The time is local to the airport, so it is shown as written, never converted.
-  const day = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", timeZone: "UTC" });
-  const node = element("span", "", "airport");
-  node.append(
-    element("b", time.slice(11, 16)),
-    element("bdi", code),
-    element("span", day.format(new Date(time.slice(0, 10)))),
-  );
+// departed: only for an arrival, to say when it is on another day.
+function airport(place, time, departed = time) {
+  const node = element("div", "", "airport");
+  const code = element("p", "", "airport-time");
+  code.append(element("b", time.slice(11, 16)), " ", element("bdi", place.code));
+  const date = element("p", formatDay(time));
+  const days = daysBetween(departed, time);
+  if (days) date.append(" ", element("b", days > 0 ? plural("arrivesLater", days) : t("arrivesBefore"), "other-day"));
+  node.append(code, date);
+
+  const name = airportName(place);
+  if (name) {
+    const line = element("p");
+    line.append(element("bdi", name));
+    node.append(line);
+  }
+  if (place.terminal) node.append(element("p", t("terminal", { value: place.terminal })));
   return node;
+}
+
+// One flight: who sells it, its number, who flies it. With a connection, also its own times.
+function flightRow(flight, showTimes) {
+  const item = element("li");
+  if (showTimes) {
+    const times = element("p", "", "flight-times");
+    const arrival = element("span", `${flight.arriving_at.slice(11, 16)} ${flight.destination.code}`);
+    const departure = element("span", `${flight.departing_at.slice(11, 16)} ${flight.origin.code}`);
+    for (const node of [departure, arrival]) node.dir = "ltr";
+    times.append(departure, element("i"), arrival);
+    // The date only when it changes during this flight: the rest is shown above.
+    if (daysBetween(flight.departing_at, flight.arriving_at)) times.append(element("span", formatDay(flight.arriving_at)));
+    if (flight.minutes) times.append(element("span", formatMinutes(flight.minutes), "flight-length"));
+    item.append(times);
+  }
+  if (flight.airline || flight.number) {
+    const line = element("p", "", "carrier");
+    if (flight.airline) line.append(element("bdi", flight.airline), " ");
+    if (flight.number) line.append(element("bdi", flight.number, "flight-number"));
+    item.append(line);
+  }
+  if (flight.operated_by) item.append(element("p", t("operatedBy", { value: isolate(flight.operated_by) })));
+  for (const stop of flight.stops) item.append(element("p", t("landsAt", { value: fullName(stop) })));
+  return item;
+}
+
+function connection(landing, leaving) {
+  // Some connections leave from another airport of the same city: easy to miss.
+  const text = landing.code === leaving.code
+    ? t("changePlanes", { value: fullName(landing) })
+    : t("changeAirport", { from: fullName(landing), to: fullName(leaving) });
+  return element("li", text, "connection");
+}
+
+function airportName({ name, city }) {
+  // "Tunis-Carthage Airport" already says the city, "Heathrow" does not.
+  return name && city && !name.includes(city) ? `${name}, ${city}` : name ?? city;
+}
+
+function fullName(place) {
+  const name = airportName(place);
+  return isolate(name ? `${name} (${place.code})` : place.code);
+}
+
+// Invisible marks around a Latin name, so it does not mix up an Arabic sentence.
+function isolate(text) {
+  return `\u2068${text}\u2069`;
+}
+
+function formatBags({ checked_bags: checked, cabin_bags: cabin }) {
+  const parts = [];
+  if (Number.isInteger(checked)) parts.push(plural("checkedBags", checked));
+  if (Number.isInteger(cabin)) parts.push(plural("cabinBags", cabin));
+  return parts.length ? t("bags", { value: new Intl.ListFormat(language).format(parts) }) : "";
+}
+
+function formatMinutes(minutes) {
+  const unit = (number, name) => new Intl.NumberFormat(locale(), { style: "unit", unit: name, unitDisplay: "short" }).format(number);
+  const parts = [];
+  if (minutes >= 60) parts.push(unit(Math.floor(minutes / 60), "hour"));
+  if (minutes % 60) parts.push(unit(minutes % 60, "minute"));
+  return parts.join(" ");
+}
+
+// Times are local to each airport, so they are shown as written, never converted.
+function formatDay(time) {
+  return new Intl.DateTimeFormat(locale(), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })
+    .format(new Date(time.slice(0, 10)));
+}
+
+function daysBetween(start, end) {
+  return (new Date(end.slice(0, 10)) - new Date(start.slice(0, 10))) / 86_400_000;
 }
 
 // The days the customer can pick: in their month, and not in the past.

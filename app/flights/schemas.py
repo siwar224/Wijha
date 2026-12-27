@@ -31,6 +31,33 @@ class FlightSearchRequest(BaseModel):
     destination: Place | None = None
 
 
+class Airport(BaseModel):
+    code: str
+    # From here on, None means that Duffel did not say. The page then shows nothing.
+    name: str | None = None
+    city: str | None = None
+    terminal: str | None = None
+
+
+class Flight(BaseModel):
+    """One flight. A leg with one connection has two."""
+
+    origin: Airport
+    destination: Airport
+    # Local times at each airport, so they have no time zone.
+    departing_at: datetime
+    arriving_at: datetime
+    # The real length. Subtracting two local times would be wrong across time zones.
+    minutes: int | None = None
+    # The airline on the ticket, and its flight number, such as "BA 1234".
+    airline: str | None = None
+    number: str | None = None
+    # Only when another airline flies the plane.
+    operated_by: str | None = None
+    # Where the plane lands on the way without the travellers changing flight.
+    stops: list[Airport] = []
+
+
 class Leg(BaseModel):
     """One direction of the trip."""
 
@@ -39,7 +66,14 @@ class Leg(BaseModel):
     # Local times at each airport, so they have no time zone.
     departing_at: datetime
     arriving_at: datetime
+    # Connections and landings on the way, together.
     stops: int
+    minutes: int | None = None
+    flights: list[Flight] = []
+    # How many bags each traveller can take. None: Duffel did not say, or it is not
+    # the same for every traveller and flight.
+    checked_bags: int | None = None
+    cabin_bags: int | None = None
 
 
 class FlightOffer(BaseModel):

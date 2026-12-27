@@ -62,6 +62,30 @@ def offer(price, currency="EUR", leaves="08:00"):
     }
 
 
+def detailed_offer():
+    """An offer with the details that Duffel can add. Names are from its documentation."""
+    found = offer("450.00")
+    out, back = found["slices"]
+    out["duration"] = "PT02H26M"
+    bags = [{"type": "checked", "quantity": 1}, {"type": "carry_on", "quantity": 1}]
+    out["segments"][0].update(
+        origin={"iata_code": "TUN", "name": "Tunis-Carthage Airport", "city_name": "Tunis"},
+        origin_terminal="M",
+        destination_terminal=None,
+        duration="PT02H26M",
+        marketing_carrier={"name": "British Airways", "iata_code": "BA"},
+        marketing_carrier_flight_number="1234",
+        operating_carrier={"name": "Iberia", "iata_code": "IB"},
+        stops=[{"airport": {"iata_code": "PMO", "name": "Palermo Airport"}}],
+        passengers=[{"baggages": bags}, {"baggages": bags}, {"baggages": bags[:1]}],
+    )
+    same = {"name": "British Airways", "iata_code": "BA"}
+    back["duration"] = "P1DT1H"
+    for flight in back["segments"]:
+        flight.update(marketing_carrier=same, operating_carrier=same)
+    return found
+
+
 class FakeDuffel:
     def __init__(self):
         self.offers = [offer("450.00")]
@@ -145,6 +169,49 @@ def test_shows_the_three_cheapest_different_flights(search, duffel):
 
     assert [found["price"] for found in offers] == ["90.00", "200.00", "501.00"]
     assert [found["over_budget"] for found in offers] == [False, False, True]
+
+
+def test_shows_the_details_of_each_flight(search, duffel):
+    duffel.offers = [detailed_offer()]
+    [found] = search().json()["offers"]
+    out, back = found["outbound"], found["inbound"]
+
+    assert (out["minutes"], back["minutes"]) == (146, 25 * 60)
+    [flight] = out["flights"]
+    assert flight["origin"] == {
+        "code": "TUN", "name": "Tunis-Carthage Airport", "city": "Tunis", "terminal": "M",
+    }
+    assert (flight["airline"], flight["number"]) == ("British Airways", "BA 1234")
+    assert flight["operated_by"] == "Iberia"
+    assert [stop["code"] for stop in flight["stops"]] == ["PMO"]
+    assert out["stops"] == 1
+    # The third traveller has no line about cabin bags, so we promise none.
+    assert (out["checked_bags"], out["cabin_bags"]) == (1, None)
+
+    assert [flight["destination"]["code"] for flight in back["flights"]] == ["MLA", "TUN"]
+    # The same airline sells and flies: nothing to add.
+    assert back["flights"][0]["operated_by"] is None
+
+
+def test_missing_details_stay_empty(search):
+    [found] = search().json()["offers"]
+    out = found["outbound"]
+
+    assert (out["minutes"], out["checked_bags"], out["cabin_bags"]) == (None, None, None)
+    [flight] = out["flights"]
+    assert flight["origin"] == {"code": "TUN", "name": None, "city": None, "terminal": None}
+    assert (flight["airline"], flight["number"], flight["minutes"]) == (None, None, None)
+
+
+def test_other_bags_do_not_make_other_flights(search, duffel):
+    with_bags, without = detailed_offer(), detailed_offer()
+    without["total_amount"] = "300.00"
+    for traveller in without["slices"][0]["segments"][0]["passengers"]:
+        traveller["baggages"] = [{"type": "checked", "quantity": 0}]
+    duffel.offers = [with_bags, without]
+    [found] = search().json()["offers"]
+
+    assert (found["price"], found["outbound"]["checked_bags"]) == ("300.00", 0)
 
 
 def test_does_not_compare_two_currencies(search):

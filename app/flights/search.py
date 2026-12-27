@@ -110,6 +110,18 @@ def _simplify(name: str) -> str:
     return "".join(letter for letter in letters if not unicodedata.combining(letter))
 
 
+def _same_flights_key(offer: FlightOffer) -> tuple:
+    """Two offers with the same key are the same flights.
+
+    Bags are left out on purpose: they often change with the price of the same flight.
+    """
+    flights = offer.outbound.flights + offer.inbound.flights
+    return offer.airline, *(
+        (flight.origin.code, flight.destination.code, flight.departing_at, flight.arriving_at)
+        for flight in flights
+    )
+
+
 def choose_offers(offers: list[FlightOffer], brief: TripBrief) -> list[FlightOffer]:
     """Return the cheapest offers, each with different flights."""
     if not offers:
@@ -127,10 +139,9 @@ def choose_offers(offers: list[FlightOffer], brief: TripBrief) -> list[FlightOff
     )
 
     # The same flights are often sold at several prices. Keep the lowest.
-    different: dict[str, FlightOffer] = {}
+    different: dict[tuple, FlightOffer] = {}
     for offer in cheapest_first:
-        flights = offer.airline + offer.outbound.model_dump_json() + offer.inbound.model_dump_json()
-        different.setdefault(flights, offer)
+        different.setdefault(_same_flights_key(offer), offer)
 
     best = list(different.values())[:MAX_OFFERS]
     if currency != brief.budget_currency:

@@ -6,6 +6,7 @@ it has no code that creates an order.
 Errors never include Duffel's answer, and the token is never logged.
 """
 
+import re
 from collections.abc import Callable
 from datetime import date
 from typing import Any, TypeVar
@@ -13,11 +14,14 @@ from typing import Any, TypeVar
 import httpx
 
 from app.config import Settings
-from app.flights.schemas import FlightOffer, Leg, Place
+from app.flights.schemas import Airport, Flight, FlightOffer, Leg, Place
 from app.llm.base import LLMRateLimited, LLMRejected, LLMTimeout, LLMUnavailable
 
 # Every test token starts with this. Any other token could reach real airlines.
 TEST_TOKEN_START = "duffel_test_"
+
+# How Duffel writes a duration: "PT2H26M", or "P1DT2H" for more than a day.
+DURATION = re.compile(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:\d+S)?)?")
 
 # How long we wait for Duffel.
 TIMEOUT_SECONDS = 20
@@ -156,4 +160,58 @@ def _read_leg(part: dict[str, Any]) -> Leg:
         arriving_at=last["arriving_at"],
         # A plane can also land on the way without the travellers changing flight.
         stops=len(flights) - 1 + sum(len(flight.get("stops") or []) for flight in flights),
+        minutes=_read_minutes(part.get("duration")),
+        flights=[_read_flight(flight) for flight in flights],
+        checked_bags=_read_bags(flights, "checked"),
+        cabin_bags=_read_bags(flights, "carry_on"),
     )
+
+
+# Below, every detail except codes and times is optional: get() returns None when it is
+# missing. An offer without a terminal is still a good offer.
+
+
+def _read_flight(flight: dict[str, Any]) -> Flight:
+    seller = flight.get("marketing_carrier") or {}
+    operator = flight.get("operating_carrier") or {}
+    code, number = seller.get("iata_code"), flight.get("marketing_carrier_flight_number")
+    return Flight(
+        origin=_read_airport(flight["origin"], flight.get("origin_terminal")),
+        destination=_read_airport(flight["destination"], flight.get("destination_terminal")),
+        departing_at=flight["departing_at"],
+        arriving_at=flight["arriving_at"],
+        minutes=_read_minutes(flight.get("duration")),
+        airline=seller.get("name"),
+        number=f"{code} {number}" if code and number else None,
+        operated_by=operator.get("name") if operator.get("name") != seller.get("name") else None,
+        stops=[_read_airport(stop["airport"]) for stop in flight.get("stops") or [] if stop.get("airport")],
+    )
+
+
+def _read_airport(airport: dict[str, Any], terminal: str | None = None) -> Airport:
+    return Airport(
+        code=airport["iata_code"],
+        name=airport.get("name"),
+        city=airport.get("city_name"),
+        terminal=terminal,
+    )
+
+
+def _read_minutes(duration: str | None) -> int | None:
+    match = DURATION.fullmatch(duration or "")
+    if match is None:
+        return None
+    days, hours, minutes = (int(number or 0) for number in match.groups())
+    # A flight of zero minutes means that the duration is missing.
+    return (days * 24 + hours) * 60 + minutes or None
+
+
+def _read_bags(flights: list[dict[str, Any]], kind: str) -> int | None:
+    """Return the number of bags that every traveller has on every flight."""
+    counts = set()
+    for flight in flights:
+        for traveller in flight.get("passengers") or [{}]:
+            bags = [bag for bag in traveller.get("baggages") or [] if bag.get("type") == kind]
+            # No line about these bags is not the same as "no bag": we do not know.
+            counts.add(sum(bag.get("quantity", 0) for bag in bags) if bags else None)
+    return counts.pop() if len(counts) == 1 else None

@@ -215,13 +215,26 @@ dl dd.needed { font-weight: 300; font-style: normal; color: var(--clay-dark); }
 .offer-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
 .price-note { font-size: 15px; }
 .price-note b { font-weight: 500; color: var(--clay-dark); }
-.leg { display: grid; grid-template-columns: 84px auto 1fr auto; gap: 14px; align-items: center; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
-.leg-label, .airport span, .stops { font-size: 15px; }
-.airport { display: grid; }
-.airport b { font-size: 19px; font-weight: 500; line-height: 1.3; }
+.leg { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 15px; }
+.leg h3 { margin: 0 0 6px; font: 500 17px/1.4 "Readex Pro", system-ui, sans-serif; }
+.leg-times { display: grid; grid-template-columns: minmax(0, 1fr) minmax(84px, 0.8fr) minmax(0, 1fr); gap: 14px; }
+.airport { overflow-wrap: anywhere; }
+.airport:last-child { text-align: end; }
+.airport-time { font-size: 17px; }
+.airport-time b { font-size: 21px; font-weight: 500; line-height: 1.3; }
+.other-day { display: inline-block; font-weight: 500; color: var(--clay-dark); }
 /* The line between the two airports, with the number of stops on it. */
+.journey { padding-top: 4px; text-align: center; }
 .stops { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .stops::before, .stops::after { content: ""; flex: 1; min-width: 6px; border-top: 2px dotted var(--clay); }
+.leg-flights { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.carrier { font-weight: 500; }
+.flight-number { margin-inline-start: 4px; font-weight: 300; }
+.flight-times { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+.flight-times i { width: 18px; border-top: 2px dotted var(--clay); }
+.flight-length { margin-inline-start: auto; }
+.connection { padding: 6px 12px; background: var(--sky); border-radius: 8px; }
+.bags { margin-top: 10px; }
 
 /* ---------- Larger screens: the conversation beside the trip ---------- */
 @media (min-width: 900px) {
@@ -279,8 +292,13 @@ dl dd.needed { font-weight: 300; font-style: normal; color: var(--clay-dark); }
   .languages .full { display: none; }
   .languages .short { display: block; }
   #examples { grid-template-columns: 1fr; }
-  .leg { grid-template-columns: auto 1fr auto; gap: 4px 10px; }
-  .leg-label { grid-column: 1 / -1; }
+  /* Side by side, the airport names would break in the middle of words. */
+  .leg-times { grid-template-columns: 1fr; gap: 6px; padding-inline-start: 12px; border-inline-start: 2px dotted var(--clay); }
+  .airport { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+  .airport p:nth-child(n + 3) { flex-basis: 100%; }
+  .airport:last-child { text-align: start; }
+  .journey { display: flex; gap: 12px; padding: 0; }
+  .stops::before, .stops::after { display: none; }
 }
 
 /* ---------- Movement, only for people who accept it ---------- */
