@@ -1,0 +1,8 @@
+# Ignore everything, then allow only what the app needs to run.
+# A new file, or .env with its keys, is left out unless it is added here.
+*
+!pyproject.toml
+!app
+
+# Caches inside app/
+**/__pycache__

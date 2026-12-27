@@ -108,6 +108,24 @@ python -m uvicorn app.main:app --reload
 
 Open <http://127.0.0.1:8000> to use the page, or <http://127.0.0.1:8000/docs> to explore the API.
 
+### Running with Docker
+
+With [Docker](https://docs.docker.com/get-started/get-docker/), you don't need Python. Get the code and create `.env` as in steps 1 and 4, without quotes around the values, then build the image:
+
+```bash
+docker build --tag wijha .
+```
+
+Start the app, then open <http://127.0.0.1:8000>:
+
+```bash
+docker run --rm --name wijha --env-file .env --publish 127.0.0.1:8000:8000 wijha
+```
+
+The keys are read from `.env` when the container starts. They are never part of the image. To stop the app, run `docker stop wijha` in another terminal.
+
+The container's clock uses UTC. To make "today" and "tomorrow" follow your own time zone, add for example `--env TZ=Europe/Paris` before `--publish`.
+
 ### Using a local model
 
 Wijha can also use a model served by `llama-server`, which is part of [llama.cpp](https://github.com/ggml-org/llama.cpp):
@@ -117,6 +135,8 @@ llama-server -m path/to/model.gguf --port 8080
 ```
 
 Then set `LLM_PROVIDER=local` in `.env` and restart the app. Typed messages then need no API key. Voice messages still need the Groq key.
+
+If Wijha runs in Docker Desktop and the model runs on the same computer, also set `LOCAL_BASE_URL=http://host.docker.internal:8080/v1`. Inside a container, `127.0.0.1` means the container itself.
 
 ### Settings
 
@@ -219,7 +239,7 @@ The errors above from `500` to `504` also apply here, apart from the invalid ans
 python -m pytest
 ```
 
-The tests use simulated model answers, so they need neither an API key nor a network connection. They cover the brief's rules, the missing details, the questions in all three languages, voice messages, timeouts, rate limits and invalid answers. GitHub Actions runs them on every pull request and on every push to `main`.
+The tests use simulated model answers, so they need neither an API key nor a network connection. They cover the brief's rules, the missing details, the questions in all three languages, voice messages, timeouts, rate limits and invalid answers. GitHub Actions runs them on every pull request and on every push to `main`. If they pass, it also builds the Docker image, starts it without any key and checks that the web page answers.
 
 ## Project structure
 
@@ -236,16 +256,14 @@ app/
   prompts/           Instructions for the model
   static/            Web page, written in plain HTML, CSS and JavaScript
 tests/               Automated tests
+Dockerfile           Recipe for the Docker image
 ```
 
 ## Status
 
 The web page, the API, voice messages and both model clients are in place and covered by automated tests with simulated model answers. The quality of the answers from real models has not been measured yet.
 
-Planned next:
-
-- an evaluation on 50 labelled messages, comparing the hosted and local models on quality, cost and speed
-- a Docker image
+Planned next: an evaluation on 50 labelled messages, comparing the hosted and local models on quality, cost and speed.
 
 ## License
 
