@@ -77,8 +77,8 @@ function renderFlights() {
 }
 
 function describeAnswer(answer) {
-  if (!answer) return t("flightsIntro");
   const { brief } = state.answer;
+  if (!answer) return t(brief.one_way ? "flightsIntroOneWay" : "flightsIntro");
   if (answer.status.startsWith("choose_")) {
     const value = answer.status === "choose_origin" ? brief.departure_city : brief.destination;
     return t(answer.places.length ? "flightsChoose" : "flightsNoAirport", { value });
@@ -140,9 +140,11 @@ function offerCard(offer) {
   price.dir = "ltr";
   top.append(airline, price);
 
-  const under = element("p", t("flightsPriceFor"), "price-note");
+  // A one-way offer has no way back.
+  const under = element("p", t(offer.inbound ? "flightsPriceFor" : "flightsPriceOneWay"), "price-note");
   if (offer.over_budget) under.append(" ", element("b", t("flightsOver")));
-  card.append(top, under, legRow("flightsOut", offer.outbound), legRow("flightsBack", offer.inbound));
+  card.append(top, under, legRow("flightsOut", offer.outbound));
+  if (offer.inbound) card.append(legRow("flightsBack", offer.inbound));
   return card;
 }
 

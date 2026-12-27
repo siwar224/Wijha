@@ -10,7 +10,7 @@ def test_examples_follow_the_schema():
     """If the schema changes, this fails until the prompt is updated too."""
     examples = [json.loads(line) for line in PROMPT.splitlines() if line.startswith("{")]
 
-    assert len(examples) == 4
+    assert len(examples) == 5
     for example in examples:
         assert set(example) == set(TripBrief.model_fields)
         TripBrief(**example)

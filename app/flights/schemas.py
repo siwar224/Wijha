@@ -82,7 +82,8 @@ class FlightOffer(BaseModel):
     price: Decimal
     currency: str
     outbound: Leg
-    inbound: Leg
+    # None for a one-way trip.
+    inbound: Leg | None = None
     # None: the price and the budget are in different currencies, so we cannot tell.
     over_budget: bool | None = None
 

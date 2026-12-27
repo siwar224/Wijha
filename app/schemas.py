@@ -27,6 +27,9 @@ class TripBrief(BaseModel):
     end_date: date | None = None
     travel_month: YearMonth | None = None
     nights: int | None = Field(default=None, ge=1, le=90)
+    # True only when the customer says they are not coming back: "one way".
+    # Nights can still be filled: they are the stay, not the return.
+    one_way: bool = False
 
     adults: int | None = Field(default=None, ge=1)
     # True as soon as the customer mentions children, even without a number:

@@ -121,7 +121,7 @@ function listFacts({ brief, missing }) {
     { label: "dates", lines: [formatDates(brief)], needed: isMissing("start_date") },
     {
       label: "stay",
-      lines: brief.nights === null ? [] : [plural("nights", brief.nights)],
+      lines: [brief.one_way ? t("oneWay") : "", brief.nights === null ? "" : plural("nights", brief.nights)],
       needed: isMissing("nights"),
     },
     {
@@ -183,7 +183,22 @@ function renderSteps() {
     else link.removeAttribute("href");
     if (isCurrent) link.setAttribute("aria-current", "step");
     else link.removeAttribute("aria-current");
+
+    const progress = stepProgress(page);
+    link.parentElement.dataset.progress = progress;
+    // In words too: a color alone says nothing to someone who cannot see it.
+    link.querySelector(".step-state").textContent =
+      progress === "later" ? t({ recap: "laterRecap", flights: "laterFlights" }[page]) : t(progress);
   }
+}
+
+// Returns a key of texts.js: "here", "done", "ready" (open, not finished) or "later" (closed).
+function stepProgress(page) {
+  if (page === currentPage()) return "here";
+  if (!canOpen(page)) return "later";
+  // A step is done when it has opened the next one. Nothing comes after the flights.
+  const next = { chat: "recap", recap: "flights" }[page];
+  return next && canOpen(next) ? "done" : "ready";
 }
 
 function renderExamples() {

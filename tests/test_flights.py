@@ -156,6 +156,33 @@ def test_uses_the_return_date_of_the_customer(search, duffel):
     assert trip["slices"][1]["departure_date"] == back
 
 
+def test_one_way_searches_and_shows_only_the_outbound_flight(search, duffel):
+    cheap, dear, later = offer("90.00"), offer("95.00"), offer("120.00", leaves="10:00")
+    duffel.offers = [dear, cheap, later]
+    for found in duffel.offers:
+        del found["slices"][1]
+    answer = search({"nights": None, "one_way": True}).json()
+
+    assert json.loads(duffel.requests[-1].content)["data"]["slices"] == [
+        {"origin": "TUN", "destination": "ROM", "departure_date": LEAVE.isoformat()}
+    ]
+    assert [found["price"] for found in answer["offers"]] == ["90.00", "120.00"]
+    assert [found["inbound"] for found in answer["offers"]] == [None, None]
+
+
+def test_nights_do_not_add_a_return_to_a_one_way_trip(search, duffel):
+    del duffel.offers[0]["slices"][1]
+
+    assert search({"nights": 7, "one_way": True}).json()["status"] == "found"
+    assert len(json.loads(duffel.requests[-1].content)["data"]["slices"]) == 1
+
+
+def test_never_shows_a_return_trip_without_its_return(search, duffel):
+    del duffel.offers[0]["slices"][1]
+
+    assert search().status_code == 502
+
+
 def test_shows_the_three_cheapest_different_flights(search, duffel):
     duffel.offers = [
         offer("1000.00", leaves="06:00"),

@@ -84,11 +84,30 @@ main { max-width: 1160px; margin: 0 auto; }
    and those that cannot yet. */
 .steps { max-width: 1160px; margin: 0 auto 20px; }
 .steps h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.steps ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
-.steps a { display: flex; align-items: center; min-height: 44px; color: inherit; text-decoration: none; border-bottom: 3px solid #2f4b3140; }
-.steps a[href] { text-decoration: underline; text-underline-offset: 4px; border-color: var(--green); }
-.steps a[href]:hover { background: #2f4b3114; }
-.steps a[aria-current] { font-weight: 500; border-color: var(--clay-dark); }
+.steps ol { display: flex; margin: 0; padding: 10px 24px; list-style: none; background: var(--light); border: 1px solid var(--line); border-radius: 18px; }
+.steps li { display: flex; flex: 1; align-items: center; }
+.steps li:first-child { flex: none; }
+.steps a { display: flex; align-items: center; gap: 12px; padding: 6px 8px; color: inherit; text-decoration: none; border-radius: 12px; }
+.steps a[href]:hover { background: var(--sky); }
+.steps a[href]:hover .step-name { text-decoration: underline; text-underline-offset: 4px; }
+.step-name, .step-state { display: block; line-height: 1.35; }
+.step-name { font-weight: 500; }
+.step-state { font-size: 14px; color: var(--green-soft); }
+/* The way to a step: dots like the plane's route, a full line once it is open. */
+.steps li:not(:first-child)::before { content: ""; flex: 1; min-width: 16px; margin: 0 12px; border-top: 3px solid var(--green); }
+.steps li[data-progress="later"]::before { border-top: 3px dotted var(--clay); }
+
+.mark { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border: 2px solid var(--green); border-radius: 50%; }
+/* The digits of this font sit high in their line. */
+.mark b { padding-top: 5px; font: 600 20px/1 "El Messiri", Georgia, serif; }
+.mark svg { display: none; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+[data-progress="done"] .mark { color: var(--light); background: var(--green); }
+[data-progress="done"] .mark b { display: none; }
+[data-progress="done"] .mark svg { display: block; }
+[data-progress="here"] .mark { color: var(--light); background: var(--clay-dark); border-color: var(--clay-dark); box-shadow: 0 0 0 5px var(--sky); }
+[data-progress="here"] .step-state { color: var(--clay-dark); }
+[data-progress="later"] .mark { color: var(--green-soft); border: 2px dashed var(--clay); }
+[data-progress="later"] .step-name { font-weight: 300; }
 
 /* ---------- First screen ---------- */
 [data-view="start"] .talk { max-width: 640px; padding-top: clamp(0px, 5vh - 32px, 48px); }
@@ -279,8 +298,13 @@ dl dd.needed { font-weight: 300; font-style: normal; color: var(--clay-dark); }
   #recap-facts { grid-template-columns: 1fr; gap: 18px; }
   .recap > .actions button { width: 100%; }
   /* Too narrow for one row: "Start over" goes under the languages. */
-  .steps ol { grid-template-columns: repeat(3, auto); }
-  .steps a { font-size: 15px; }
+  /* The name goes under the number, and the line runs from number to number. */
+  .steps ol { padding: 8px 2px; }
+  .steps li, .steps li:first-child { position: relative; flex: 1 1 0; min-width: 0; }
+  .steps a { flex: 1; flex-direction: column; gap: 5px; padding: 6px 0; font-size: 15px; text-align: center; }
+  .steps li:not(:first-child)::before { position: absolute; top: 24px; inset-inline-start: calc(26px - 50%); width: calc(100% - 52px); min-width: 0; margin: 0; }
+  /* Still read aloud by screen readers. */
+  .step-state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   header { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; }
   .logo { grid-row: span 2; }
   .languages { grid-column: 2; grid-row: 1; }

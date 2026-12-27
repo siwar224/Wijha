@@ -42,12 +42,12 @@ def test_currency_questions_name_every_accepted_currency(language, topic):
     [
         (
             "fr",
-            "De quelle ville partez-vous ? Combien de nuits souhaitez-vous rester ?",
+            "De quelle ville partez-vous ? Combien de nuits souhaitez-vous rester, ou est-ce un aller simple ?",
         ),
-        ("ar", "من أي مدينة ستنطلقون؟ كم عدد الليالي التي ترغبون في قضائها؟"),
+        ("ar", "من أي مدينة ستنطلقون؟ كم عدد الليالي التي ترغبون في قضائها، أم أن الرحلة ذهاب فقط؟"),
         (
             "en",
-            "Which city are you leaving from? How many nights would you like to stay?",
+            "Which city are you leaving from? How many nights would you like to stay, or is it a one-way trip?",
         ),
     ],
 )

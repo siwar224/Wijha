@@ -63,35 +63,36 @@ class DuffelClient:
         origin: str,
         destination: str,
         leave: date,
-        come_back: date,
+        come_back: date | None,
         adults: int,
         child_ages: list[int],
     ) -> list[FlightOffer]:
-        """Return every offer for a return trip."""
+        """Return every offer. Without a day to come back, the trip is one way."""
         # Duffel wants the age of each traveller under 18, and only "adult" for the rest.
         travellers: list[dict[str, Any]] = [{"type": "adult"}] * adults
         travellers += [{"age": age} if age < 18 else {"type": "adult"} for age in child_ages]
-        trip = {
-            "slices": [
-                {
-                    "origin": origin,
-                    "destination": destination,
-                    "departure_date": leave.isoformat(),
-                },
+        # Duffel calls each direction of the trip a slice.
+        slices = [
+            {
+                "origin": origin,
+                "destination": destination,
+                "departure_date": leave.isoformat(),
+            }
+        ]
+        if come_back is not None:
+            slices.append(
                 {
                     "origin": destination,
                     "destination": origin,
                     "departure_date": come_back.isoformat(),
-                },
-            ],
-            "passengers": travellers,
-        }
+                }
+            )
         return self._send(
             "POST",
             "/air/offer_requests",
-            _read_offers,
+            lambda data: _read_offers(data, directions=len(slices)),
             params={"return_offers": "true", "supplier_timeout": AIRLINES_TIMEOUT_MS},
-            json={"data": trip},
+            json={"data": {"slices": slices, "passengers": travellers}},
         )
 
     def _send(
@@ -133,17 +134,20 @@ def _read_places(data: list[dict[str, Any]]) -> list[Place]:
     ]
 
 
-def _read_offers(data: dict[str, Any]) -> list[FlightOffer]:
+def _read_offers(data: dict[str, Any], directions: int) -> list[FlightOffer]:
     # A second lock beside the check of the token: never show a real offer by accident.
     if data["live_mode"] is not False:
         raise ValueError("not a test search")
+    # Never show a return trip without its return, or the other way round.
+    if any(len(offer["slices"]) != directions for offer in data["offers"]):
+        raise ValueError("not the directions we asked for")
     return [
         FlightOffer(
             airline=offer["owner"]["name"],
             price=offer["total_amount"],
             currency=offer["total_currency"],
             outbound=_read_leg(offer["slices"][0]),
-            inbound=_read_leg(offer["slices"][1]),
+            inbound=_read_leg(offer["slices"][1]) if directions == 2 else None,
         )
         for offer in data["offers"]
     ]

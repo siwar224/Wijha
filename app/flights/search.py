@@ -61,8 +61,11 @@ def search_flights(
                 status="choose_destination", places=choices, origin=origin
             )
 
-    # The customer's own return date wins over a calculated one.
-    come_back = brief.end_date or brief.start_date + timedelta(days=brief.nights)
+    if brief.one_way:
+        come_back = None
+    else:
+        # The customer's own return date wins over a calculated one.
+        come_back = brief.end_date or brief.start_date + timedelta(days=brief.nights)
     offers = call_with_retries(
         lambda: client.search(
             origin.code,
@@ -115,7 +118,7 @@ def _same_flights_key(offer: FlightOffer) -> tuple:
 
     Bags are left out on purpose: they often change with the price of the same flight.
     """
-    flights = offer.outbound.flights + offer.inbound.flights
+    flights = offer.outbound.flights + (offer.inbound.flights if offer.inbound else [])
     return offer.airline, *(
         (flight.origin.code, flight.destination.code, flight.departing_at, flight.arriving_at)
         for flight in flights
