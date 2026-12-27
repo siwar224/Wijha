@@ -222,8 +222,11 @@ tests/               Automated tests
 
 The web page, the API and both model clients are in place and covered by automated tests with simulated model answers. The quality of the answers from real models has not been measured yet.
 
+The page has a **Speak** button that records a voice message, but the server cannot turn speech into text yet, so customers have to type their request for now.
+
 Planned next:
 
+- voice messages, by turning recordings into text on the server
 - an evaluation on 50 labelled messages, comparing the hosted and local models on quality, cost and speed
 - a Docker image
 

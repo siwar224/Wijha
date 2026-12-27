@@ -80,3 +80,9 @@ class TripResponse(BaseModel):
     brief: TripBrief
     missing: list[str]
     question: str | None
+
+
+class TranscriptionResponse(BaseModel):
+    """What the customer said. Empty if no words were heard."""
+
+    text: str

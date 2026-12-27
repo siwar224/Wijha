@@ -12,17 +12,12 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from app.llm.base import LLMClient, LLMRateLimited, LLMTimeout, LLMUnavailable
+from app.llm.base import LLMClient
+from app.llm.retries import call_with_retries
 from app.questions import QUESTIONS
 from app.schemas import Message, TripBrief
 
 PROMPT_FILE = Path(__file__).parent / "prompts" / "extract_v1.txt"
-
-# The wait before each retry, so there are two retries.
-RETRY_DELAYS = (1, 3)
-# A rate limit can ask for a wait of minutes or hours. Nobody waits that long for
-# a web page, so above this we give up at once.
-MAX_WAIT_SECONDS = 20
 
 WEEKDAYS = (
     "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
@@ -43,37 +38,23 @@ def extract_brief(
     system = _build_rules(today)
     conversation = _build_conversation(messages)
 
-    answer = _call_with_retries(client, system, conversation, sleep)
+    def ask(rules: str) -> str:
+        return call_with_retries(
+            lambda: client.complete(rules, conversation, TripBrief).text, sleep
+        )
+
+    answer = ask(system)
     try:
         return TripBrief.model_validate_json(answer)
     except ValidationError as error:
         correction = _describe(error)
 
-    answer = _call_with_retries(client, system + correction, conversation, sleep)
+    answer = ask(system + correction)
     try:
         return TripBrief.model_validate_json(answer)
     except ValidationError:
         # "from None" drops the Pydantic error, which quotes the customer's words.
         raise InvalidOutput("the model's answer was invalid twice") from None
-
-
-def _call_with_retries(
-    client: LLMClient, system: str, user: str, sleep: Callable[[float], None]
-) -> str:
-    for delay in RETRY_DELAYS:
-        try:
-            return client.complete(system, user, TripBrief).text
-        except LLMRateLimited as error:
-            wait = delay if error.retry_after is None else error.retry_after
-            if wait > MAX_WAIT_SECONDS:
-                raise
-        except (LLMTimeout, LLMUnavailable):
-            wait = delay
-        # Any other error, such as a wrong API key, would fail again: no retry.
-        sleep(wait)
-
-    # The last attempt: if it fails too, the error goes to the caller.
-    return client.complete(system, user, TripBrief).text
 
 
 def _build_rules(today: date) -> str:

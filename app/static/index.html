@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/static/style.css">
   <!-- "defer" runs these after the page is read, in this order. -->
   <script src="/static/texts.js" defer></script>
+  <script src="/static/voice.js" defer></script>
   <script src="/static/app.js" defer></script>
 </head>
 
@@ -62,13 +63,35 @@
       <div id="conversation" role="log"></div>
 
       <form id="form" novalidate>
-        <label for="message" id="label"></label>
-        <!-- dir="auto": the browser picks right-to-left when the text is Arabic. -->
-        <textarea id="message" rows="2" dir="auto" enterkeyhint="send"></textarea>
-        <div class="actions">
-          <span id="counter"></span>
-          <button type="button" class="quiet" id="back" data-text="backToRecap" hidden></button>
-          <button type="submit" class="main-button" id="send" data-text="send"></button>
+        <div id="writing">
+          <label for="message" id="label"></label>
+          <!-- dir="auto": the browser picks right-to-left when the text is Arabic. -->
+          <textarea id="message" rows="2" dir="auto" enterkeyhint="send"></textarea>
+          <p id="notice" role="status"></p>
+          <div class="actions">
+            <span id="counter"></span>
+            <button type="button" class="quiet" id="back" data-text="backToRecap" hidden></button>
+            <button type="button" class="second-button" id="speak">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/>
+                <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <span data-text="speak"></span>
+            </button>
+            <button type="submit" class="main-button" id="send" data-text="send"></button>
+          </div>
+        </div>
+
+        <!-- Takes the place of the message box while the customer speaks. -->
+        <div id="voice" hidden>
+          <p id="voice-status" role="status"></p>
+          <div id="voice-bars" aria-hidden="true"></div>
+          <p id="voice-privacy" data-text="voicePrivacy"></p>
+          <div class="actions">
+            <span id="voice-clock" dir="ltr"></span>
+            <button type="button" class="second-button" id="voice-cancel" data-text="voiceCancel"></button>
+            <button type="button" class="main-button" id="voice-done" aria-describedby="voice-privacy" data-text="voiceDone"></button>
+          </div>
         </div>
         <p id="error" role="alert"></p>
       </form>

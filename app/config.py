@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     groq_base_url: str = "https://api.groq.com/openai/v1"
     groq_model: str = "qwen/qwen3.8-27b"
     groq_reasoning_effort: str = "none"
+    # Turns voice messages into text, whichever model answers the customers.
+    groq_whisper_model: str = "whisper-large-v3"
 
     local_base_url: str = "http://127.0.0.1:8080/v1"
     local_model: str = "qwen2.5-1.5b"

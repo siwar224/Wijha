@@ -2,7 +2,7 @@
 
 Both servers accept the same kind of request, so the code that sends it is here.
 This file makes one attempt and reports what went wrong. Deciding whether to try
-again is the job of extractor.py.
+again is the job of retries.py.
 
 Error messages never include the server's answer: it can repeat the customer's text.
 """
@@ -95,7 +95,7 @@ class LLMClient:
         }
 
         started = time.perf_counter()
-        response = self._post(body)
+        response = send_request(self._http, "chat/completions", json=body)
         seconds = time.perf_counter() - started
 
         try:
@@ -109,22 +109,23 @@ class LLMClient:
         except (ValueError, KeyError, IndexError, TypeError):
             raise LLMUnavailable("the server's answer has an unexpected shape") from None
 
-    def _post(self, body: dict[str, Any]) -> httpx.Response:
-        """Send the request and turn every failure into one of our own errors."""
-        try:
-            response = self._http.post("chat/completions", json=body)
-        except httpx.TimeoutException:
-            raise LLMTimeout("the model took too long") from None
-        except httpx.RequestError:
-            raise LLMUnavailable("the server cannot be reached") from None
 
-        if response.status_code == 429:
-            raise LLMRateLimited(_read_seconds(response.headers.get("retry-after")))
-        if response.status_code >= 500:
-            raise LLMUnavailable(f"server error {response.status_code}")
-        if response.status_code != 200:
-            raise LLMRejected(response.status_code)
-        return response
+def send_request(http: httpx.Client, path: str, **content: Any) -> httpx.Response:
+    """Send the request and turn every failure into one of our own errors."""
+    try:
+        response = http.post(path, **content)
+    except httpx.TimeoutException:
+        raise LLMTimeout("the model took too long") from None
+    except httpx.RequestError:
+        raise LLMUnavailable("the server cannot be reached") from None
+
+    if response.status_code == 429:
+        raise LLMRateLimited(_read_seconds(response.headers.get("retry-after")))
+    if response.status_code >= 500:
+        raise LLMUnavailable(f"server error {response.status_code}")
+    if response.status_code != 200:
+        raise LLMRejected(response.status_code)
+    return response
 
 
 def _read_seconds(value: str | None) -> float | None:

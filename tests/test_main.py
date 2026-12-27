@@ -23,7 +23,7 @@ COMPLETE = {
 @pytest.fixture
 def post(monkeypatch):
     """Send customer messages to the app, with a model that gives a fixed result."""
-    monkeypatch.setattr("app.extractor.RETRY_DELAYS", (0, 0))
+    monkeypatch.setattr("app.llm.retries.RETRY_DELAYS", (0, 0))
 
     def send(result, *texts):
         class FakeClient:

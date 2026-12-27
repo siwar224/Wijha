@@ -24,6 +24,8 @@ function firstState() {
     slow: false,
     answer: null, // the last answer of the server
     error: null, // { key, n }: a sentence of texts.js
+    notice: null, // the key of a sentence that is not an error
+    voice: null, // the recording in progress, see voice.js
   };
 }
 
@@ -199,6 +201,7 @@ function renderForm() {
   $("back").hidden = !isComplete;
   $("back").disabled = $("send").disabled = $("restart").disabled = state.pending !== null;
   $("error").textContent = state.error ? t(state.error.key, { n: state.error.n }) : "";
+  renderVoice();
   renderCounter();
 }
 
@@ -306,7 +309,7 @@ async function requestBrief(messages) {
 }
 
 async function send() {
-  if (state.pending !== null) return;
+  if (state.pending !== null || state.voice) return;
 
   const text = messageBox.value.trim();
   const tooLong = countCharacters(messageBox.value) > MAX_CHARACTERS;
@@ -318,7 +321,7 @@ async function send() {
   }
 
   const viewBefore = state.view;
-  Object.assign(state, { view: "chat", pending: text, slow: false, error: null });
+  Object.assign(state, { view: "chat", pending: text, slow: false, error: null, notice: null });
   messageBox.value = "";
   render();
   $("form").scrollIntoView({ block: "end" });
@@ -359,7 +362,7 @@ async function send() {
 }
 
 function showView(view) {
-  Object.assign(state, { view, error: null });
+  Object.assign(state, { view, error: null, notice: null });
   render();
   scrollTo(0, 0);
   // Move the focus too, so a screen reader announces the new screen.
@@ -393,12 +396,20 @@ for (const choice of document.querySelectorAll('[name="language"]')) {
   });
 }
 
+$("speak").addEventListener("click", startVoice);
+$("voice-done").addEventListener("click", finishRecording);
+$("voice-cancel").addEventListener("click", cancelVoice);
+$("voice").addEventListener("keydown", (event) => {
+  if (event.key === "Escape") cancelVoice();
+});
+
 $("confirm").addEventListener("click", () => showView("confirmed"));
 $("change").addEventListener("click", () => showView("chat"));
 $("back").addEventListener("click", () => showView("recap"));
 
 for (const button of [$("restart"), $("another")]) {
   button.addEventListener("click", () => {
+    cancelVoice();
     state = firstState();
     messageBox.value = "";
     for (const route of document.querySelectorAll(".route")) delete route.dataset.position;
