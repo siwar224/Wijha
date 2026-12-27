@@ -12,9 +12,9 @@
 
 Travel customers rarely fill in every field of a form. They write "Rome in April with my two kids, flying from Tunis" and leave out the budget, the length of the stay and the children's ages.
 
-Wijha (وجهة, Arabic for "destination") reads that message, keeps what the customer said, and asks for the rest in the customer's own language. Once nothing is missing, it shows a summary for the customer to check and confirm.
+Wijha (وجهة, Arabic for "destination") reads that message, keeps what the customer said, and asks for the rest in the customer's own language. Once nothing is missing, it shows a summary for the customer to check and confirm. After that, the customer can search for flights that match the trip.
 
-Wijha prepares the request only. It does not search for flights or hotels or make bookings, and confirming the summary does not send it anywhere.
+The flights are test offers from [Duffel](https://duffel.com), so the flights and prices are not real. Wijha does not search for hotels and cannot book anything.
 
 ## Features
 
@@ -22,8 +22,9 @@ Wijha prepares the request only. It does not search for flights or hotels or mak
 - **Only what the customer said.** The model is told to use only the customer's words and to leave everything else empty.
 - **Voice messages.** Customers can speak instead of typing. The recording becomes text that they check before sending.
 - **Relevant questions.** Wijha asks only for missing details, at most two questions at a time.
+- **Flight search.** Once the trip is confirmed, Wijha shows up to three of the cheapest test offers, and says when one costs more than the budget.
 - **Hosted or local model.** One setting switches between a model on Groq and a model running on your own computer.
-- **No stored conversations.** The server keeps nothing between requests and never logs message text. With the hosted model, messages are sent to Groq. Voice recordings always go to Groq to be turned into text.
+- **No stored conversations.** The server keeps nothing between requests and never logs message text. With the hosted model, messages are sent to Groq. Voice recordings always go to Groq to be turned into text. A flight search sends Duffel the cities, dates, number of travellers and children's ages, but never the messages.
 
 ## How it works
 
@@ -36,6 +37,7 @@ flowchart TD
     D -- Something is missing --> E[Question in the customer's language]
     E --> A
     D -- Nothing is missing --> F[Summary to confirm]
+    F --> G[Flight search with test offers]
 ```
 
 The language model has one job: turning free text into fields. Everything that can be decided by a fixed rule is ordinary Python code:
@@ -47,6 +49,7 @@ The language model has one job: turning free text into fields. Everything that c
 | Retry after a failure | Python | `app/llm/retries.py`, `app/extractor.py` |
 | List the missing details | Python | `app/completeness.py` |
 | Write the next question | Fixed sentences | `app/questions.py` |
+| Search for flights and choose the offers | Duffel and Python | `app/flights/` |
 
 As a result, the same brief always leads to the same question, and these steps can be tested without calling a model.
 
@@ -100,6 +103,8 @@ cp .env.example .env
 
 Open `.env` and add your key after `GROQ_API_KEY=`. Git ignores this file, so the key stays on your computer.
 
+The flight search is optional. To use it, create a test token in Duffel's dashboard and add it after `DUFFEL_TOKEN=`. Wijha refuses live tokens.
+
 **5. Start the app**
 
 ```bash
@@ -149,6 +154,7 @@ If Wijha runs in Docker Desktop and the model runs on the same computer, also se
 | `GROQ_WHISPER_MODEL` | `whisper-large-v3` | Model that turns voice messages into text |
 | `LOCAL_BASE_URL` | `http://127.0.0.1:8080/v1` | Address of the local model server |
 | `LOCAL_MODEL` | `qwen2.5-1.5b` | Name of the local model |
+| `DUFFEL_TOKEN` | none | Required for the flight search. Must start with `duffel_test_` |
 | `LLM_TIMEOUT_SECONDS` | `20` | How long to wait for a model |
 
 ## API
@@ -233,13 +239,30 @@ The errors above from `500` to `504` also apply here, apart from the invalid ans
 | `413` | The recording is too long |
 | `415` | The recording's format is not supported |
 
+### `POST /flight-searches`
+
+Searches for flights that match a complete brief. The request body is `{"brief": {...}}`, with a brief from `/trip-requests`. When a city name matches several places, the response lists them, and the next request adds the chosen ones as `origin` and `destination`.
+
+`status` in the response is one of:
+
+| Status | Meaning |
+| --- | --- |
+| `found` | `offers` contains up to three offers |
+| `no_flights` | There are no flights on these dates |
+| `needs_start_date` | The brief has a month but no exact departure day |
+| `dates_passed` | The departure date is in the past |
+| `too_many_travellers` | There are more than nine travellers |
+| `choose_origin`, `choose_destination` | The customer must pick one of `places`. If the list is empty, no airport was found |
+
+The errors `500` to `504` have the same meaning as above, for Duffel instead of the model. `422` means that the brief is not valid or not complete.
+
 ## Tests
 
 ```bash
 python -m pytest
 ```
 
-The tests use simulated model answers, so they need neither an API key nor a network connection. They cover the brief's rules, the missing details, the questions in all three languages, voice messages, timeouts, rate limits and invalid answers. GitHub Actions runs them on every pull request and on every push to `main`. If they pass, it also builds the Docker image, starts it without any key and checks that the web page answers.
+The tests use simulated answers from the models and from Duffel, so they need neither an API key nor a network connection. They cover the brief's rules, the missing details, the questions in all three languages, voice messages, the flight search, timeouts, rate limits and invalid answers. GitHub Actions runs them on every pull request and on every push to `main`. If they pass, it also builds the Docker image, starts it without any key and checks that the web page answers.
 
 ## Project structure
 
@@ -251,6 +274,7 @@ app/
   schemas.py         Fields of the brief and their rules
   completeness.py    Which details are missing
   questions.py       Questions in French, Arabic and English
+  flights/           Flight search with Duffel
   config.py          Settings from .env
   llm/               Hosted and local model clients, and retries
   prompts/           Instructions for the model
@@ -261,7 +285,7 @@ Dockerfile           Recipe for the Docker image
 
 ## Status
 
-The web page, the API, voice messages and both model clients are in place and covered by automated tests with simulated model answers. The quality of the answers from real models has not been measured yet.
+The web page, the API, voice messages, the flight search and both model clients are in place and covered by automated tests with simulated answers. The quality of the answers from real models has not been measured yet.
 
 Planned next: an evaluation on 50 labelled messages, comparing the hosted and local models on quality, cost and speed.
 
