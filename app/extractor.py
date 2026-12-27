@@ -8,7 +8,7 @@ Two kinds of failure need two different answers:
 
 import time
 from collections.abc import Callable
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -23,6 +23,9 @@ PROMPT_FILE = Path(__file__).parent / "prompts" / "extract_v1.txt"
 WEEKDAYS = (
     "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
 )
+
+# How far the calendar goes, in days: every day for two weeks, then two whole weeks.
+CALENDAR_DAYS = (*range(1, 15), 21, 28)
 
 
 class InvalidOutput(Exception):
@@ -100,10 +103,25 @@ def _without_past_dates(brief: TripBrief, today: date) -> TripBrief:
 
 
 def _build_rules(today: date) -> str:
-    # Not strftime("%A"), which can use the computer's language.
-    day = f"{WEEKDAYS[today.weekday()]} {today.isoformat()}"
+    rules = PROMPT_FILE.read_text(encoding="utf-8")
     # Not .format(), which would trip over the braces of the JSON examples.
-    return PROMPT_FILE.read_text(encoding="utf-8").replace("{today}", day)
+    return rules.replace("{today}", _name_day(today)).replace(
+        "{calendar}", _build_calendar(today)
+    )
+
+
+def _build_calendar(today: date) -> str:
+    """List the coming days. Models understand "next Friday" but miscount the days."""
+    lines = []
+    for days in CALENDAR_DAYS:
+        when = "tomorrow" if days == 1 else f"in {days} days"
+        lines.append(f"{when}: {_name_day(today + timedelta(days=days))}")
+    return "\n".join(lines)
+
+
+def _name_day(day: date) -> str:
+    # Not strftime("%A"), which can use the computer's language.
+    return f"{WEEKDAYS[day.weekday()]} {day.isoformat()}"
 
 
 def _build_conversation(messages: list[Message]) -> str:

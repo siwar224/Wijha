@@ -44,6 +44,18 @@ def test_returns_the_brief_and_sends_the_date():
     assert "Today is Sunday 2026-12-27." in client.calls[0][0]
 
 
+def test_sends_a_calendar_that_crosses_the_new_year():
+    client = FakeClient(VALID)
+
+    run(client)
+
+    lines = client.calls[0][0].splitlines()
+    assert "tomorrow: Monday 2026-12-28" in lines
+    assert "in 5 days: Friday 2027-01-01" in lines
+    assert "in 14 days: Sunday 2027-01-10" in lines
+    assert "in 28 days: Sunday 2027-01-24" in lines
+
+
 @pytest.mark.parametrize("failure", [LLMTimeout(), LLMUnavailable()])
 def test_two_retries_with_a_growing_delay(failure):
     waits = []

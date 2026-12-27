@@ -19,7 +19,7 @@ The flights are test offers from [Duffel](https://duffel.com), so the flights an
 ## Features
 
 - **Three languages.** The web page and the questions are available in French, Arabic and English, with a right-to-left layout for Arabic.
-- **Only what the customer said.** The model is told to use only the customer's words and to leave everything else empty.
+- **Only what the customer said.** The model is told to use only the customer's words and to leave everything else empty. There is one exception: "dinars", "dirhams" or "riyals" alone can mean several currencies, so Wijha uses the country the customer leaves from (TND from Tunisia, MAD from Morocco, SAR from Saudi Arabia) and asks in every other case.
 - **Voice messages.** Customers can speak instead of typing. The recording becomes text that they check before sending.
 - **Relevant questions.** Wijha asks only for missing details, at most two questions at a time.
 - **Flight search.** Once the trip is confirmed, Wijha shows up to three of the cheapest test offers, and says when one costs more than the budget.
