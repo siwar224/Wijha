@@ -47,7 +47,7 @@ body:not([data-view="start"]) .scene :is(.trail, .plane) { opacity: 0; transitio
 header { display: flex; align-items: center; gap: 12px; max-width: 1160px; margin: 0 auto; padding: 12px 0; }
 .logo { width: 92px; height: 92px; margin-inline-end: auto; }
 [data-view="start"] .logo { width: 116px; height: 116px; }
-[data-view="start"] #restart, [data-view="confirmed"] #restart { display: none; }
+[data-view="start"] #restart, [data-view="start"] .steps { display: none; }
 
 /* The three languages side by side, the current one filled in. */
 .languages { display: flex; gap: 4px; margin: 0; padding: 4px; background: var(--light); border: 1px solid var(--line); border-radius: 14px; }
@@ -75,10 +75,39 @@ button:disabled { opacity: 0.5; cursor: default; }
 
 /* ---------- Which part is visible on which screen ---------- */
 main { max-width: 1160px; margin: 0 auto; }
-[data-view="start"] :is(#conversation, .trip, .recap),
-[data-view="chat"] :is(.hero, .examples, .recap),
-[data-view="recap"] :is(.talk, .trip, #another),
-[data-view="confirmed"] :is(.talk, .trip, #confirm) { display: none; }
+[data-view="start"] :is(#conversation, .trip, .recap, .flights),
+[data-view="chat"] :is(.hero, .examples, .recap, .flights),
+[data-view="recap"] :is(.talk, .trip, .flights),
+[data-view="flights"] :is(.talk, .trip, .recap) { display: none; }
+
+/* The three pages, with a line under each: the current one, those that can be opened,
+   and those that cannot yet. */
+.steps { max-width: 1160px; margin: 0 auto 20px; }
+.steps h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.steps ol { display: flex; margin: 0; padding: 10px 24px; list-style: none; background: var(--light); border: 1px solid var(--line); border-radius: 18px; }
+.steps li { display: flex; flex: 1; align-items: center; }
+.steps li:first-child { flex: none; }
+.steps a { display: flex; align-items: center; gap: 12px; padding: 6px 8px; color: inherit; text-decoration: none; border-radius: 12px; }
+.steps a[href]:hover { background: var(--sky); }
+.steps a[href]:hover .step-name { text-decoration: underline; text-underline-offset: 4px; }
+.step-name, .step-state { display: block; line-height: 1.35; }
+.step-name { font-weight: 500; }
+.step-state { font-size: 14px; color: var(--green-soft); }
+/* The way to a step: dots like the plane's route, a full line once it is open. */
+.steps li:not(:first-child)::before { content: ""; flex: 1; min-width: 16px; margin: 0 12px; border-top: 3px solid var(--green); }
+.steps li[data-progress="later"]::before { border-top: 3px dotted var(--clay); }
+
+.mark { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border: 2px solid var(--green); border-radius: 50%; }
+/* The digits of this font sit high in their line. */
+.mark b { padding-top: 5px; font: 600 20px/1 "El Messiri", Georgia, serif; }
+.mark svg { display: none; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+[data-progress="done"] .mark { color: var(--light); background: var(--green); }
+[data-progress="done"] .mark b { display: none; }
+[data-progress="done"] .mark svg { display: block; }
+[data-progress="here"] .mark { color: var(--light); background: var(--clay-dark); border-color: var(--clay-dark); box-shadow: 0 0 0 5px var(--sky); }
+[data-progress="here"] .step-state { color: var(--clay-dark); }
+[data-progress="later"] .mark { color: var(--green-soft); border: 2px dashed var(--clay); }
+[data-progress="later"] .step-name { font-weight: 300; }
 
 /* ---------- First screen ---------- */
 [data-view="start"] .talk { max-width: 640px; padding-top: clamp(0px, 5vh - 32px, 48px); }
@@ -173,14 +202,69 @@ dl dd.needed { font-weight: 300; font-style: normal; color: var(--clay-dark); }
 #recap-facts .wishes dd { font-weight: 300; }
 .recap > .actions { justify-content: flex-start; margin-top: 20px; padding: 14px; background: var(--light); border-radius: 18px; }
 
+/* ---------- Flights ---------- */
+.flights { display: grid; gap: 20px; }
+.flights .sheet { display: flex; flex-direction: column; border-radius: 18px; box-shadow: none; }
+#summary-title { margin: 0; padding: 18px 22px 6px; font: 500 17px/1.5 "Readex Pro", system-ui, sans-serif; color: var(--light); background: var(--green); }
+.flights .sheet .route { display: block; padding: 6px 22px 18px; }
+.flights .sheet .route dl { display: flex; }
+.flights .sheet .route svg { max-width: 260px; margin: 0 auto; }
+.flights .sheet .route dd { font-size: 24px; }
+#flights-facts { display: grid; gap: 12px; padding: 18px 22px; }
+#flights-facts dd { font-weight: 500; }
+.flights .sheet .change { margin: 0 22px 20px; }
+.results { min-width: 0; padding: clamp(20px, 4vw, 30px); background: var(--light); border-radius: 22px; }
+.results h2 { margin-bottom: 6px; }
+.results footer { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 15px; }
+.results footer button { margin-top: 4px; margin-inline-start: -10px; }
+.results form { padding: 0; border: 0; box-shadow: none; }
+#flights-date { margin-top: 16px; }
+#flights-day { min-height: 44px; padding: 8px 12px; font: inherit; color: inherit; background: white; border: 1px solid var(--green-soft); border-radius: 10px; }
+#flights-privacy { margin: 12px 0; font-size: 0.875rem; }
+#flights-error { color: var(--error); }
+#flights-error:not(:empty) { margin-top: 10px; }
+#flights-places { display: flex; flex-wrap: wrap; gap: 10px; }
+#flights-places:not(:empty) { margin-top: 14px; }
+#flights-notes p { margin-top: 10px; }
+#flights-notes .test { padding: 8px 12px; font-weight: 500; background: var(--sky); border-radius: 10px; }
+#offers { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+#offers:not(:empty) { margin-top: 16px; }
+.offer { padding: 16px 18px; border: 1px solid var(--clay); border-radius: 14px; }
+.offer strong { font: 600 21px/1.3 "El Messiri", Georgia, serif; }
+.offer-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
+.price-note { font-size: 15px; }
+.price-note b { font-weight: 500; color: var(--clay-dark); }
+.leg { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 15px; }
+.leg h3 { margin: 0 0 6px; font: 500 17px/1.4 "Readex Pro", system-ui, sans-serif; }
+.leg-times { display: grid; grid-template-columns: minmax(0, 1fr) minmax(84px, 0.8fr) minmax(0, 1fr); gap: 14px; }
+.airport { overflow-wrap: anywhere; }
+.airport:last-child { text-align: end; }
+.airport-time { font-size: 17px; }
+.airport-time b { font-size: 21px; font-weight: 500; line-height: 1.3; }
+.other-day { display: inline-block; font-weight: 500; color: var(--clay-dark); }
+/* The line between the two airports, with the number of stops on it. */
+.journey { padding-top: 4px; text-align: center; }
+.stops { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.stops::before, .stops::after { content: ""; flex: 1; min-width: 6px; border-top: 2px dotted var(--clay); }
+.leg-flights { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.carrier { font-weight: 500; }
+.flight-number { margin-inline-start: 4px; font-weight: 300; }
+.flight-times { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+.flight-times i { width: 18px; border-top: 2px dotted var(--clay); }
+.flight-length { margin-inline-start: auto; }
+.connection { padding: 6px 12px; background: var(--sky); border-radius: 8px; }
+.bags { margin-top: 10px; }
+
 /* ---------- Larger screens: the conversation beside the trip ---------- */
 @media (min-width: 900px) {
   [data-view="chat"] main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 40px; align-items: start; }
-  [data-view="chat"] .talk { display: flex; flex-direction: column; min-height: calc(100dvh - 160px); }
+  [data-view="chat"] .talk { display: flex; flex-direction: column; min-height: calc(100dvh - 224px); }
   [data-view="chat"] #conversation { flex: 1; }
   /* On a phone this would hide the conversation, above all with the keyboard open. */
   [data-view="chat"] form { position: sticky; bottom: 12px; }
   .trip { position: sticky; top: 20px; }
+  .flights { grid-template-columns: 340px minmax(0, 1fr); gap: 32px; align-items: start; }
+  .flights .sheet { position: sticky; top: 20px; }
 }
 
 /* On a wide recap the plane flies between the two names, not above them. */
@@ -203,6 +287,10 @@ dl dd.needed { font-weight: 300; font-style: normal; color: var(--clay-dark); }
   .trip .route dl { margin-top: 0; }
   #progress { margin: 8px 0 0; font-size: 15px; text-align: center; }
   .logo { width: 76px; height: 76px; }
+  /* The customer has just read the recap: a short reminder leaves room for the flights. */
+  .flights .sheet .route svg, #flights-facts > :not(.dates, .travellers) { display: none; }
+  .flights .sheet .route dl { margin-top: 0; }
+  #flights-facts { grid-template-columns: 1fr 1fr; }
 }
 
 @media (max-width: 520px) {
@@ -210,6 +298,13 @@ dl dd.needed { font-weight: 300; font-style: normal; color: var(--clay-dark); }
   #recap-facts { grid-template-columns: 1fr; gap: 18px; }
   .recap > .actions button { width: 100%; }
   /* Too narrow for one row: "Start over" goes under the languages. */
+  /* The name goes under the number, and the line runs from number to number. */
+  .steps ol { padding: 8px 2px; }
+  .steps li, .steps li:first-child { position: relative; flex: 1 1 0; min-width: 0; }
+  .steps a { flex: 1; flex-direction: column; gap: 5px; padding: 6px 0; font-size: 15px; text-align: center; }
+  .steps li:not(:first-child)::before { position: absolute; top: 24px; inset-inline-start: calc(26px - 50%); width: calc(100% - 52px); min-width: 0; margin: 0; }
+  /* Still read aloud by screen readers. */
+  .step-state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   header { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; }
   .logo { grid-row: span 2; }
   .languages { grid-column: 2; grid-row: 1; }
@@ -221,6 +316,13 @@ dl dd.needed { font-weight: 300; font-style: normal; color: var(--clay-dark); }
   .languages .full { display: none; }
   .languages .short { display: block; }
   #examples { grid-template-columns: 1fr; }
+  /* Side by side, the airport names would break in the middle of words. */
+  .leg-times { grid-template-columns: 1fr; gap: 6px; padding-inline-start: 12px; border-inline-start: 2px dotted var(--clay); }
+  .airport { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+  .airport p:nth-child(n + 3) { flex-basis: 100%; }
+  .airport:last-child { text-align: start; }
+  .journey { display: flex; gap: 12px; padding: 0; }
+  .stops::before, .stops::after { display: none; }
 }
 
 /* ---------- Movement, only for people who accept it ---------- */

@@ -38,7 +38,7 @@ SCORED_FIELDS = (
 )
 # Reported on their own, outside the score. Constraints are free text, so comparing
 # them word for word would be unfair: read those yourself.
-EXTRA_FIELDS = ("children_mentioned", "child_ages", "language")
+EXTRA_FIELDS = ("one_way", "children_mentioned", "child_ages", "language")
 PLACES = ("destination", "departure_city")
 
 TARGET_ACCURACY = 0.90

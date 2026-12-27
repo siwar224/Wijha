@@ -38,6 +38,9 @@ def test_empty_brief_lists_every_required_field_in_order():
         {},
         {"start_date": None, "travel_month": "2027-04"},
         {"nights": None, "end_date": "2027-04-17"},
+        {"nights": None, "one_way": True},
+        # A one-way flight and a stay of 7 nights can both be true.
+        {"one_way": True},
         {"children": None},
         {"children": 0},
         {"children_mentioned": True, "children": 0},
@@ -59,6 +62,8 @@ def test_complete_briefs_have_nothing_missing(changes):
         # An end date alone does not say when the trip starts.
         ({"start_date": None, "nights": None, "end_date": "2027-04-17"}, ["start_date"]),
         ({"nights": None}, ["nights"]),
+        # One way, but with a return date: ask which one is right.
+        ({"nights": None, "one_way": True, "end_date": "2027-04-17"}, ["nights"]),
         ({"adults": None}, ["adults"]),
         # "With my kids": ask how many and how old.
         ({"children_mentioned": True}, ["children", "child_ages"]),

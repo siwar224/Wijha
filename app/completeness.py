@@ -19,8 +19,12 @@ def find_missing_fields(brief: TripBrief) -> list[str]:
     if brief.start_date is None and brief.travel_month is None:
         missing.append("start_date")
 
+    if brief.one_way:
+        # "One way" and a return date cannot both be true, so ask which one is.
+        if brief.end_date is not None:
+            missing.append("nights")
     # Either field answers "how long do you stay?".
-    if brief.end_date is None and brief.nights is None:
+    elif brief.end_date is None and brief.nights is None:
         missing.append("nights")
 
     if brief.adults is None:

@@ -157,6 +157,7 @@ Example response, for a request sent in December 2026:
     "end_date": null,
     "travel_month": "2027-04",
     "nights": null,
+    "one_way": false,
     "adults": null,
     "children_mentioned": true,
     "children": 2,
@@ -173,7 +174,7 @@ Example response, for a request sent in December 2026:
     "budget_amount",
     "budget_currency"
   ],
-  "question": "How many nights would you like to stay? How many adults are travelling?"
+  "question": "How many nights would you like to stay, or is it a one-way trip? How many adults are travelling?"
 }
 ```
 
@@ -183,7 +184,7 @@ A brief is complete when it has:
 
 - a destination and a departure city
 - a start date or a travel month
-- an end date or a number of nights
+- an end date, a number of nights, or a clear statement that the trip is one way
 - the number of adults
 - the number of children and their ages, if the customer mentions children
 - a total budget in EUR, TND, MAD, SAR or USD

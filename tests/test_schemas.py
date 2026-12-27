@@ -13,6 +13,7 @@ def test_unsaid_details_stay_empty():
         "end_date": None,
         "travel_month": None,
         "nights": None,
+        "one_way": False,
         "adults": None,
         "children_mentioned": False,
         "children": None,

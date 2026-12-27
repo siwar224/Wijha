@@ -16,16 +16,18 @@ const DETAILS = [
 
 function firstState() {
   return {
-    view: "start", // start, chat, recap or confirmed
+    view: "start", // start, chat, recap or flights: see "Moving between the pages"
     // The server stores nothing, so this list is the only memory of the conversation.
     // Each entry is { role: "customer" or "app", text: "..." }, oldest first.
     messages: [],
     pending: null, // the message waiting for its answer
     slow: false,
     answer: null, // the last answer of the server
+    confirmed: false, // true once the customer said that this answer is right
     error: null, // { key, n }: a sentence of texts.js
     notice: null, // the key of a sentence that is not an error
     voice: null, // the recording in progress, see voice.js
+    flights: null, // the flight search, see flights.js
   };
 }
 
@@ -83,10 +85,17 @@ function formatDates({ start_date, end_date, travel_month }) {
 }
 
 function formatBudget({ budget_amount: amount, budget_currency: currency }) {
-  if (amount === null) return currency ?? "";
+  return amount === null ? currency ?? "" : formatMoney(amount, currency);
+}
+
+function formatMoney(amount, currency) {
   // Some Arabic regions write 4500 as "4.500", which others read as four and a half.
   // The French way, "4 500", is clear for everyone.
-  const numbers = new Intl.NumberFormat(language === "ar" ? "fr" : locale(), { maximumFractionDigits: 2 });
+  const numbers = new Intl.NumberFormat(language === "ar" ? "fr" : locale(), {
+    // 312 or 289.90, but never 289.9.
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
   // The code (TND) and not a symbol: "$" or "DT" is not clear for everyone.
   return [numbers.format(amount), currency].filter(Boolean).join(" ");
 }
@@ -112,7 +121,7 @@ function listFacts({ brief, missing }) {
     { label: "dates", lines: [formatDates(brief)], needed: isMissing("start_date") },
     {
       label: "stay",
-      lines: brief.nights === null ? [] : [plural("nights", brief.nights)],
+      lines: [brief.one_way ? t("oneWay") : "", brief.nights === null ? "" : plural("nights", brief.nights)],
       needed: isMissing("nights"),
     },
     {
@@ -148,19 +157,48 @@ function render() {
   document.documentElement.lang = language;
   document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
   document.body.dataset.view = state.view;
-  document.title = `Wijha: ${t(state.view === "confirmed" ? "confirmedTitle" : "headline")}`;
+  document.title = `Wijha: ${t({ recap: "recapTitle", flights: "flightsTitle" }[state.view] ?? "headline")}`;
   document.querySelector(`[name="language"][value="${language}"]`).checked = true;
   for (const node of document.querySelectorAll("[data-text]")) {
     node.textContent = t(node.dataset.text);
   }
 
+  renderSteps();
   renderExamples();
   renderConversation();
   renderForm();
   $("trip").hidden = !state.answer;
   if (state.answer) {
     renderTrip(state.answer);
+    renderFlights();
   }
+}
+
+function renderSteps() {
+  for (const link of document.querySelectorAll("[data-page]")) {
+    const { page } = link.dataset;
+    const isCurrent = page === currentPage();
+    // Without href, a link cannot be clicked or reached with the keyboard.
+    if (canOpen(page) && !isCurrent) link.href = addressOf(page);
+    else link.removeAttribute("href");
+    if (isCurrent) link.setAttribute("aria-current", "step");
+    else link.removeAttribute("aria-current");
+
+    const progress = stepProgress(page);
+    link.parentElement.dataset.progress = progress;
+    // In words too: a color alone says nothing to someone who cannot see it.
+    link.querySelector(".step-state").textContent =
+      progress === "later" ? t({ recap: "laterRecap", flights: "laterFlights" }[page]) : t(progress);
+  }
+}
+
+// Returns a key of texts.js: "here", "done", "ready" (open, not finished) or "later" (closed).
+function stepProgress(page) {
+  if (page === currentPage()) return "here";
+  if (!canOpen(page)) return "later";
+  // A step is done when it has opened the next one. Nothing comes after the flights.
+  const next = { chat: "recap", recap: "flights" }[page];
+  return next && canOpen(next) ? "done" : "ready";
 }
 
 function renderExamples() {
@@ -217,20 +255,22 @@ function renderTrip({ brief, missing }) {
   $("progress").textContent = t("progress", { n: done, total: DETAILS.length });
 
   const facts = listFacts({ brief, missing });
-  for (const list of [$("trip-facts"), $("recap-facts")]) {
+  for (const list of [$("trip-facts"), $("recap-facts"), $("flights-facts")]) {
     list.replaceChildren(...facts.map(factRow));
   }
 
-  const isConfirmed = state.view === "confirmed";
-  $("recap-title").textContent = t(isConfirmed ? "confirmedTitle" : "recapTitle");
-  $("recap-intro").textContent = t(isConfirmed ? "confirmedIntro" : "recapIntro");
+  $("recap-title").textContent = t(state.confirmed ? "confirmedTitle" : "recapTitle");
+  $("recap-intro").textContent = t(state.confirmed ? "confirmedIntro" : "recapIntro");
+  $("confirm").hidden = state.confirmed;
+  $("to-flights").hidden = !state.confirmed;
 
   for (const route of document.querySelectorAll(".route")) {
     showCity(route.querySelector(".from"), brief.departure_city);
     showCity(route.querySelector(".to"), brief.destination);
   }
   flyTo($("trip-route"), done / DETAILS.length);
-  flyTo($("recap-route"), state.view === "recap" || isConfirmed ? 1 : 0);
+  flyTo($("recap-route"), state.view === "recap" ? 1 : 0);
+  flyTo($("flights-route"), state.view === "flights" ? 1 : 0);
 }
 
 function factRow({ label, lines, needed }) {
@@ -320,7 +360,6 @@ async function send() {
     return;
   }
 
-  const viewBefore = state.view;
   Object.assign(state, { view: "chat", pending: text, slow: false, error: null, notice: null });
   messageBox.value = "";
   render();
@@ -338,7 +377,7 @@ async function send() {
   if (error) {
     // Put the message back in the box, unless the customer already wrote another.
     messageBox.value = messageBox.value ? `${text}\n${messageBox.value}` : text;
-    Object.assign(state, { view: viewBefore, error: { key: error } });
+    Object.assign(state, { view: state.messages.length ? "chat" : "start", error: { key: error } });
     render();
     messageBox.focus();
     return;
@@ -350,10 +389,13 @@ async function send() {
     state.messages.push({ role: "app", text: answer.question });
   }
   state.answer = answer;
+  // The customer confirmed the trip as it was before, and the offers were for it.
+  state.confirmed = false;
+  state.flights = null;
   if (!languageChosen) language = answer.brief.language;
 
   if (answer.status === "complete") {
-    showView("recap");
+    goTo("recap");
   } else {
     render();
     $("form").scrollIntoView({ block: "end" });
@@ -361,12 +403,86 @@ async function send() {
   }
 }
 
-function showView(view) {
-  Object.assign(state, { view, error: null, notice: null });
+
+// ---------- Moving between the pages ----------
+
+// Each page has its own address: / for the chat, /#recap and /#flights. So the
+// browser's back and forward buttons work, and the server has nothing to know.
+
+function addressOf(page) {
+  return page === "chat" ? "/" : `/#${page}`;
+}
+
+function currentPage() {
+  return state.view === "start" ? "chat" : state.view;
+}
+
+// The recap needs a complete trip, and the flights a confirmed one. While a change is
+// being read, the last answer is out of date, so neither can be opened.
+function canOpen(page) {
+  const isUpToDate = state.answer?.status === "complete" && state.pending === null;
+  return { chat: true, recap: isUpToDate, flights: isUpToDate && state.confirmed }[page];
+}
+
+function goTo(page) {
+  history.pushState(null, "", addressOf(page));
+  openAddress();
+}
+
+// Show the page of the current address, or the closest one that can be opened: the
+// back button can lead to a recap that a change has made incomplete.
+function openAddress() {
+  const asked = location.hash.slice(1);
+  const page = ["flights", "recap"].find((name) => canOpen(name) && (name === asked || asked === "flights")) ?? "chat";
+  if (addressOf(page) !== location.pathname + location.hash) {
+    history.replaceState(null, "", addressOf(page));
+  }
+
+  if (page !== "chat") cancelVoice(); // Never record on a page that does not show it.
+  const isStart = page === "chat" && !state.messages.length && state.pending === null;
+  Object.assign(state, { view: isStart ? "start" : page, error: null, notice: null });
   render();
   scrollTo(0, 0);
-  // Move the focus too, so a screen reader announces the new screen.
-  (view === "recap" || view === "confirmed" ? $("recap-title") : messageBox).focus({ preventScroll: true });
+
+  // Move the focus too, so a screen reader announces the new page. On a touch screen
+  // the message box would open the keyboard over the conversation.
+  const title = { recap: $("recap-title"), flights: $("flights-title") }[page];
+  if (title) title.focus({ preventScroll: true });
+  else if (matchMedia("(pointer: fine)").matches) messageBox.focus({ preventScroll: true });
+}
+
+
+// ---------- Surviving a reload ----------
+
+// Phones unload pages that stay in the background. The browser keeps this copy for
+// this tab only and deletes it when the tab is closed. Nothing goes to the server.
+const STORAGE_KEY = "wijha-trip";
+
+function saveTrip() {
+  const { messages, answer, confirmed, flights, pending } = state;
+  const copy = {
+    messages, answer, confirmed, language, languageChosen,
+    flights: flights?.searching ? null : flights,
+    draft: pending ?? messageBox.value,
+  };
+  try {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(copy));
+  } catch {
+    // The browser refuses to store anything. The page works without it.
+  }
+}
+
+function restoreTrip() {
+  try {
+    const copy = JSON.parse(sessionStorage.getItem(STORAGE_KEY));
+    if (!copy) return;
+    ({ language, languageChosen } = copy);
+    messageBox.value = copy.draft;
+    const { messages, answer, confirmed, flights } = copy;
+    Object.assign(state, { messages, answer, confirmed, flights });
+  } catch {
+    // Nothing usable was stored: start with an empty page.
+  }
 }
 
 
@@ -403,9 +519,31 @@ $("voice").addEventListener("keydown", (event) => {
   if (event.key === "Escape") cancelVoice();
 });
 
-$("confirm").addEventListener("click", () => showView("confirmed"));
-$("change").addEventListener("click", () => showView("chat"));
-$("back").addEventListener("click", () => showView("recap"));
+$("confirm").addEventListener("click", () => {
+  state.confirmed = true;
+  goTo("flights");
+});
+$("to-flights").addEventListener("click", () => goTo("flights"));
+$("back").addEventListener("click", () => goTo("recap"));
+for (const button of document.querySelectorAll(".change")) {
+  button.addEventListener("click", () => goTo("chat"));
+}
+for (const link of document.querySelectorAll("[data-page]")) {
+  link.addEventListener("click", (event) => {
+    event.preventDefault(); // The address changes without loading the page again.
+    if (link.hasAttribute("href")) goTo(link.dataset.page);
+  });
+}
+
+// The back and forward buttons of the browser.
+history.scrollRestoration = "manual";
+addEventListener("popstate", openAddress);
+
+// The last moment a browser promises to tell us about before it unloads the page.
+addEventListener("pagehide", saveTrip);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) saveTrip();
+});
 
 for (const button of [$("restart"), $("another")]) {
   button.addEventListener("click", () => {
@@ -413,11 +551,13 @@ for (const button of [$("restart"), $("another")]) {
     state = firstState();
     messageBox.value = "";
     for (const route of document.querySelectorAll(".route")) delete route.dataset.position;
-    showView("start");
+    goTo("chat");
   });
 }
 
 for (const route of document.querySelectorAll(".route")) {
   route.append($("route").content.cloneNode(true));
 }
-render();
+restoreTrip();
+// flights.js comes after this file, and the page needs it to draw itself.
+addEventListener("DOMContentLoaded", openAddress);

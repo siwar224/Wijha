@@ -11,10 +11,12 @@
   <script src="/static/texts.js" defer></script>
   <script src="/static/voice.js" defer></script>
   <script src="/static/app.js" defer></script>
+  <script src="/static/flights.js" defer></script>
 </head>
 
-<!-- data-view says which screen is shown: start, chat, recap or confirmed.
-     style.css hides what does not belong to it. -->
+<!-- Three pages in one file: the chat, the recap and the flights. data-view says which
+     one is shown (the chat begins with a start screen), and style.css hides the rest.
+     The server stores nothing, so loading a new file each time would lose the trip. -->
 <body data-view="start">
 
   <!-- The background, drawn here so that no photo has to be licensed. -->
@@ -52,6 +54,40 @@
       <label lang="ar"><input type="radio" name="language" value="ar" aria-label="العربية"><span class="full">العربية</span><span class="short">عربي</span></label>
     </fieldset>
   </header>
+
+  <!-- Where the customer is. app.js makes a link of each page that can be opened. -->
+  <nav class="steps" aria-labelledby="steps-title">
+    <h2 id="steps-title" data-text="steps"></h2>
+    <ol>
+      <li>
+        <a data-page="chat">
+          <span class="mark" aria-hidden="true">
+            <b>1</b>
+            <svg viewBox="0 0 24 24" width="20" height="20"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          </span>
+          <span><span class="step-name" data-text="stepChat"></span><span class="step-state"></span></span>
+        </a>
+      </li>
+      <li>
+        <a data-page="recap">
+          <span class="mark" aria-hidden="true">
+            <b>2</b>
+            <svg viewBox="0 0 24 24" width="20" height="20"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          </span>
+          <span><span class="step-name" data-text="stepRecap"></span><span class="step-state"></span></span>
+        </a>
+      </li>
+      <li>
+        <a data-page="flights">
+          <span class="mark" aria-hidden="true">
+            <b>3</b>
+            <svg viewBox="0 0 24 24" width="20" height="20"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          </span>
+          <span><span class="step-name" data-text="stepFlights"></span><span class="step-state"></span></span>
+        </a>
+      </li>
+    </ol>
+  </nav>
 
   <main>
     <section class="talk">
@@ -118,8 +154,41 @@
       </article>
       <div class="actions">
         <button type="button" class="main-button" id="confirm" data-text="confirm"></button>
-        <button type="button" class="main-button" id="another" data-text="another"></button>
-        <button type="button" class="second-button" id="change" data-text="change"></button>
+        <button type="button" class="main-button" id="to-flights" data-text="toFlights"></button>
+        <button type="button" class="second-button change" data-text="change"></button>
+      </div>
+    </section>
+
+    <!-- Filled in by flights.js. -->
+    <section class="flights" aria-labelledby="flights-title">
+      <aside class="sheet" aria-labelledby="summary-title">
+        <h3 id="summary-title" data-text="confirmedTitle"></h3>
+        <div class="route" id="flights-route"></div>
+        <dl id="flights-facts"></dl>
+        <button type="button" class="second-button change" data-text="change"></button>
+      </aside>
+
+      <div class="results">
+        <h2 id="flights-title" tabindex="-1" data-text="flightsTitle"></h2>
+        <p id="flights-status" role="status"></p>
+        <div id="flights-places"></div>
+        <form id="flights-form">
+          <div id="flights-date">
+            <label for="flights-day" data-text="flightsDay"></label>
+            <input type="date" id="flights-day" required>
+          </div>
+          <div id="flights-start">
+            <p id="flights-privacy" data-text="flightsPrivacy"></p>
+            <button type="submit" class="main-button" aria-describedby="flights-privacy" data-text="flightsSearch"></button>
+          </div>
+          <p id="flights-error" role="alert"></p>
+        </form>
+        <div id="flights-notes"></div>
+        <ul id="offers"></ul>
+        <footer>
+          <p data-text="confirmedIntro"></p>
+          <button type="button" class="quiet" id="another" data-text="another"></button>
+        </footer>
       </div>
     </section>
   </main>
