@@ -1,4 +1,4 @@
-// The flight search, on the screen that follows the confirmation.
+// The flight search, on the page that follows the confirmation.
 //
 // The server searches. This file sends the confirmed brief, asks the customer for
 // what the search still needs, and shows the offers. It uses state, render() and the
@@ -49,14 +49,15 @@ async function requestFlights(body) {
 }
 
 function renderFlights() {
-  $("flights").hidden = state.view !== "confirmed";
-  if ($("flights").hidden) return;
+  if (state.view !== "flights") return;
 
   const { searching, answer, error } = state.flights ?? {};
   const { brief } = state.answer;
   const needsDate = brief.start_date === null;
 
   $("flights-status").textContent = searching ? t("flightsSearching") : describeAnswer(answer);
+  $("flights-status").classList.toggle("waiting", Boolean(searching));
+  if (searching) $("flights-status").append(element("i"), element("i"), element("i"));
   $("flights-error").textContent = error ? t(error) : "";
 
   // Only a month was given: the customer picks the day, we never pick it for them.

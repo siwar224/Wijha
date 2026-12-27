@@ -14,8 +14,9 @@
   <script src="/static/flights.js" defer></script>
 </head>
 
-<!-- data-view says which screen is shown: start, chat, recap or confirmed.
-     style.css hides what does not belong to it. -->
+<!-- Three pages in one file: the chat, the recap and the flights. data-view says which
+     one is shown (the chat begins with a start screen), and style.css hides the rest.
+     The server stores nothing, so loading a new file each time would lose the trip. -->
 <body data-view="start">
 
   <!-- The background, drawn here so that no photo has to be licensed. -->
@@ -53,6 +54,16 @@
       <label lang="ar"><input type="radio" name="language" value="ar" aria-label="العربية"><span class="full">العربية</span><span class="short">عربي</span></label>
     </fieldset>
   </header>
+
+  <!-- Where the customer is. app.js makes a link of each page that can be opened. -->
+  <nav class="steps" aria-labelledby="steps-title">
+    <h2 id="steps-title" data-text="steps"></h2>
+    <ol>
+      <li><a data-page="chat" data-text="stepChat"></a></li>
+      <li><a data-page="recap" data-text="stepRecap"></a></li>
+      <li><a data-page="flights" data-text="stepFlights"></a></li>
+    </ol>
+  </nav>
 
   <main>
     <section class="talk">
@@ -117,10 +128,24 @@
         <div class="route" id="recap-route"></div>
         <dl id="recap-facts"></dl>
       </article>
+      <div class="actions">
+        <button type="button" class="main-button" id="confirm" data-text="confirm"></button>
+        <button type="button" class="main-button" id="to-flights" data-text="toFlights"></button>
+        <button type="button" class="second-button change" data-text="change"></button>
+      </div>
+    </section>
 
-      <!-- Shown once the trip is confirmed. Filled in by flights.js. -->
-      <section id="flights" aria-labelledby="flights-title" hidden>
-        <h3 id="flights-title" tabindex="-1" data-text="flightsTitle"></h3>
+    <!-- Filled in by flights.js. -->
+    <section class="flights" aria-labelledby="flights-title">
+      <aside class="sheet" aria-labelledby="summary-title">
+        <h3 id="summary-title" data-text="confirmedTitle"></h3>
+        <div class="route" id="flights-route"></div>
+        <dl id="flights-facts"></dl>
+        <button type="button" class="second-button change" data-text="change"></button>
+      </aside>
+
+      <div class="results">
+        <h2 id="flights-title" tabindex="-1" data-text="flightsTitle"></h2>
         <p id="flights-status" role="status"></p>
         <div id="flights-places"></div>
         <form id="flights-form">
@@ -136,12 +161,10 @@
         </form>
         <div id="flights-notes"></div>
         <ul id="offers"></ul>
-      </section>
-
-      <div class="actions">
-        <button type="button" class="main-button" id="confirm" data-text="confirm"></button>
-        <button type="button" class="main-button" id="another" data-text="another"></button>
-        <button type="button" class="second-button" id="change" data-text="change"></button>
+        <footer>
+          <p data-text="confirmedIntro"></p>
+          <button type="button" class="quiet" id="another" data-text="another"></button>
+        </footer>
       </div>
     </section>
   </main>

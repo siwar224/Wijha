@@ -47,7 +47,7 @@ body:not([data-view="start"]) .scene :is(.trail, .plane) { opacity: 0; transitio
 header { display: flex; align-items: center; gap: 12px; max-width: 1160px; margin: 0 auto; padding: 12px 0; }
 .logo { width: 92px; height: 92px; margin-inline-end: auto; }
 [data-view="start"] .logo { width: 116px; height: 116px; }
-[data-view="start"] #restart, [data-view="confirmed"] #restart { display: none; }
+[data-view="start"] #restart, [data-view="start"] .steps { display: none; }
 
 /* The three languages side by side, the current one filled in. */
 .languages { display: flex; gap: 4px; margin: 0; padding: 4px; background: var(--light); border: 1px solid var(--line); border-radius: 14px; }
@@ -75,10 +75,20 @@ button:disabled { opacity: 0.5; cursor: default; }
 
 /* ---------- Which part is visible on which screen ---------- */
 main { max-width: 1160px; margin: 0 auto; }
-[data-view="start"] :is(#conversation, .trip, .recap),
-[data-view="chat"] :is(.hero, .examples, .recap),
-[data-view="recap"] :is(.talk, .trip, #another),
-[data-view="confirmed"] :is(.talk, .trip, #confirm) { display: none; }
+[data-view="start"] :is(#conversation, .trip, .recap, .flights),
+[data-view="chat"] :is(.hero, .examples, .recap, .flights),
+[data-view="recap"] :is(.talk, .trip, .flights),
+[data-view="flights"] :is(.talk, .trip, .recap) { display: none; }
+
+/* The three pages, with a line under each: the current one, those that can be opened,
+   and those that cannot yet. */
+.steps { max-width: 1160px; margin: 0 auto 20px; }
+.steps h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.steps ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.steps a { display: flex; align-items: center; min-height: 44px; color: inherit; text-decoration: none; border-bottom: 3px solid #2f4b3140; }
+.steps a[href] { text-decoration: underline; text-underline-offset: 4px; border-color: var(--green); }
+.steps a[href]:hover { background: #2f4b3114; }
+.steps a[aria-current] { font-weight: 500; border-color: var(--clay-dark); }
 
 /* ---------- First screen ---------- */
 [data-view="start"] .talk { max-width: 640px; padding-top: clamp(0px, 5vh - 32px, 48px); }
@@ -174,10 +184,21 @@ dl dd.needed { font-weight: 300; font-style: normal; color: var(--clay-dark); }
 .recap > .actions { justify-content: flex-start; margin-top: 20px; padding: 14px; background: var(--light); border-radius: 18px; }
 
 /* ---------- Flights ---------- */
-#flights { margin-top: 20px; padding: clamp(20px, 4vw, 30px); background: var(--light); border-radius: 22px; }
-#flights h3 { margin: 0 0 6px; font: 600 26px/1.2 "El Messiri", Georgia, serif; }
-#flights h3:focus { outline: none; }
-#flights form { padding: 0; border: 0; box-shadow: none; }
+.flights { display: grid; gap: 20px; }
+.flights .sheet { display: flex; flex-direction: column; border-radius: 18px; box-shadow: none; }
+#summary-title { margin: 0; padding: 18px 22px 6px; font: 500 17px/1.5 "Readex Pro", system-ui, sans-serif; color: var(--light); background: var(--green); }
+.flights .sheet .route { display: block; padding: 6px 22px 18px; }
+.flights .sheet .route dl { display: flex; }
+.flights .sheet .route svg { max-width: 260px; margin: 0 auto; }
+.flights .sheet .route dd { font-size: 24px; }
+#flights-facts { display: grid; gap: 12px; padding: 18px 22px; }
+#flights-facts dd { font-weight: 500; }
+.flights .sheet .change { margin: 0 22px 20px; }
+.results { min-width: 0; padding: clamp(20px, 4vw, 30px); background: var(--light); border-radius: 22px; }
+.results h2 { margin-bottom: 6px; }
+.results footer { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 15px; }
+.results footer button { margin-top: 4px; margin-inline-start: -10px; }
+.results form { padding: 0; border: 0; box-shadow: none; }
 #flights-date { margin-top: 16px; }
 #flights-day { min-height: 44px; padding: 8px 12px; font: inherit; color: inherit; background: white; border: 1px solid var(--green-soft); border-radius: 10px; }
 #flights-privacy { margin: 12px 0; font-size: 0.875rem; }
@@ -205,11 +226,13 @@ dl dd.needed { font-weight: 300; font-style: normal; color: var(--clay-dark); }
 /* ---------- Larger screens: the conversation beside the trip ---------- */
 @media (min-width: 900px) {
   [data-view="chat"] main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 40px; align-items: start; }
-  [data-view="chat"] .talk { display: flex; flex-direction: column; min-height: calc(100dvh - 160px); }
+  [data-view="chat"] .talk { display: flex; flex-direction: column; min-height: calc(100dvh - 224px); }
   [data-view="chat"] #conversation { flex: 1; }
   /* On a phone this would hide the conversation, above all with the keyboard open. */
   [data-view="chat"] form { position: sticky; bottom: 12px; }
   .trip { position: sticky; top: 20px; }
+  .flights { grid-template-columns: 340px minmax(0, 1fr); gap: 32px; align-items: start; }
+  .flights .sheet { position: sticky; top: 20px; }
 }
 
 /* On a wide recap the plane flies between the two names, not above them. */
@@ -232,6 +255,10 @@ dl dd.needed { font-weight: 300; font-style: normal; color: var(--clay-dark); }
   .trip .route dl { margin-top: 0; }
   #progress { margin: 8px 0 0; font-size: 15px; text-align: center; }
   .logo { width: 76px; height: 76px; }
+  /* The customer has just read the recap: a short reminder leaves room for the flights. */
+  .flights .sheet .route svg, #flights-facts > :not(.dates, .travellers) { display: none; }
+  .flights .sheet .route dl { margin-top: 0; }
+  #flights-facts { grid-template-columns: 1fr 1fr; }
 }
 
 @media (max-width: 520px) {
@@ -239,6 +266,8 @@ dl dd.needed { font-weight: 300; font-style: normal; color: var(--clay-dark); }
   #recap-facts { grid-template-columns: 1fr; gap: 18px; }
   .recap > .actions button { width: 100%; }
   /* Too narrow for one row: "Start over" goes under the languages. */
+  .steps ol { grid-template-columns: repeat(3, auto); }
+  .steps a { font-size: 15px; }
   header { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; }
   .logo { grid-row: span 2; }
   .languages { grid-column: 2; grid-row: 1; }
