@@ -1,4 +1,4 @@
-"""The web server: two endpoints, and the page."""
+"""The web server: three endpoints, and the page."""
 
 import logging
 import math
@@ -14,6 +14,9 @@ from fastapi.staticfiles import StaticFiles
 from app.completeness import find_missing_fields
 from app.config import Settings
 from app.extractor import InvalidOutput, extract_brief
+from app.flights.duffel import DuffelClient
+from app.flights.schemas import FlightSearchRequest, FlightSearchResponse
+from app.flights.search import search_flights
 from app.llm.base import LLMClient, LLMError, LLMRateLimited, LLMTimeout
 from app.llm.hosted import create_hosted_client
 from app.llm.local import create_local_client
@@ -111,9 +114,35 @@ def create_transcription(
     return TranscriptionResponse(text=text)
 
 
-def _to_http_error(error: LLMError | InvalidOutput) -> HTTPException:
+@lru_cache
+def get_flight_client() -> DuffelClient:
+    try:
+        return DuffelClient(Settings())
+    except ValueError as error:
+        raise HTTPException(500, str(error)) from None
+
+
+# Only searches. Nothing here can book a flight.
+@app.post("/flight-searches")
+def create_flight_search(
+    request: FlightSearchRequest,
+    client: Annotated[DuffelClient, Depends(get_flight_client)],
+) -> FlightSearchResponse:
+    brief = request.brief
+    if find_missing_fields(brief) or len(brief.child_ages) != (brief.children or 0):
+        raise HTTPException(422, "The brief is not complete.")
+    try:
+        return search_flights(client, request, today=date.today())
+    except LLMError as error:
+        logger.warning("Flight search failed: %s (%s)", type(error).__name__, error)
+        raise _to_http_error(error, service="The flight search") from None
+
+
+def _to_http_error(
+    error: LLMError | InvalidOutput, service: str = "The model"
+) -> HTTPException:
     if isinstance(error, LLMTimeout):
-        return HTTPException(504, "The model took too long. Please try again.")
+        return HTTPException(504, f"{service} took too long. Please try again.")
     if isinstance(error, LLMRateLimited):
         headers = None
         if error.retry_after is not None:
@@ -121,7 +150,7 @@ def _to_http_error(error: LLMError | InvalidOutput) -> HTTPException:
         return HTTPException(503, "Too many requests. Please try again later.", headers)
     if isinstance(error, InvalidOutput):
         return HTTPException(502, "The model gave an invalid answer. Please try again.")
-    return HTTPException(502, "The model is not available.")
+    return HTTPException(502, f"{service} is not available.")
 
 
 @app.get("/", include_in_schema=False)

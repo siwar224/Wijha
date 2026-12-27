@@ -173,6 +173,35 @@ dl dd.needed { font-weight: 300; font-style: normal; color: var(--clay-dark); }
 #recap-facts .wishes dd { font-weight: 300; }
 .recap > .actions { justify-content: flex-start; margin-top: 20px; padding: 14px; background: var(--light); border-radius: 18px; }
 
+/* ---------- Flights ---------- */
+#flights { margin-top: 20px; padding: clamp(20px, 4vw, 30px); background: var(--light); border-radius: 22px; }
+#flights h3 { margin: 0 0 6px; font: 600 26px/1.2 "El Messiri", Georgia, serif; }
+#flights h3:focus { outline: none; }
+#flights form { padding: 0; border: 0; box-shadow: none; }
+#flights-date { margin-top: 16px; }
+#flights-day { min-height: 44px; padding: 8px 12px; font: inherit; color: inherit; background: white; border: 1px solid var(--green-soft); border-radius: 10px; }
+#flights-privacy { margin: 12px 0; font-size: 0.875rem; }
+#flights-error { color: var(--error); }
+#flights-error:not(:empty) { margin-top: 10px; }
+#flights-places { display: flex; flex-wrap: wrap; gap: 10px; }
+#flights-places:not(:empty) { margin-top: 14px; }
+#flights-notes p { margin-top: 10px; }
+#flights-notes .test { padding: 8px 12px; font-weight: 500; background: var(--sky); border-radius: 10px; }
+#offers { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+#offers:not(:empty) { margin-top: 16px; }
+.offer { padding: 16px 18px; border: 1px solid var(--clay); border-radius: 14px; }
+.offer strong { font: 600 21px/1.3 "El Messiri", Georgia, serif; }
+.offer-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
+.price-note { font-size: 15px; }
+.price-note b { font-weight: 500; color: var(--clay-dark); }
+.leg { display: grid; grid-template-columns: 84px auto 1fr auto; gap: 14px; align-items: center; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.leg-label, .airport span, .stops { font-size: 15px; }
+.airport { display: grid; }
+.airport b { font-size: 19px; font-weight: 500; line-height: 1.3; }
+/* The line between the two airports, with the number of stops on it. */
+.stops { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.stops::before, .stops::after { content: ""; flex: 1; min-width: 6px; border-top: 2px dotted var(--clay); }
+
 /* ---------- Larger screens: the conversation beside the trip ---------- */
 @media (min-width: 900px) {
   [data-view="chat"] main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 40px; align-items: start; }
@@ -221,6 +250,8 @@ dl dd.needed { font-weight: 300; font-style: normal; color: var(--clay-dark); }
   .languages .full { display: none; }
   .languages .short { display: block; }
   #examples { grid-template-columns: 1fr; }
+  .leg { grid-template-columns: auto 1fr auto; gap: 4px 10px; }
+  .leg-label { grid-column: 1 / -1; }
 }
 
 /* ---------- Movement, only for people who accept it ---------- */

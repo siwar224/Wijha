@@ -11,6 +11,7 @@
   <script src="/static/texts.js" defer></script>
   <script src="/static/voice.js" defer></script>
   <script src="/static/app.js" defer></script>
+  <script src="/static/flights.js" defer></script>
 </head>
 
 <!-- data-view says which screen is shown: start, chat, recap or confirmed.
@@ -116,6 +117,27 @@
         <div class="route" id="recap-route"></div>
         <dl id="recap-facts"></dl>
       </article>
+
+      <!-- Shown once the trip is confirmed. Filled in by flights.js. -->
+      <section id="flights" aria-labelledby="flights-title" hidden>
+        <h3 id="flights-title" tabindex="-1" data-text="flightsTitle"></h3>
+        <p id="flights-status" role="status"></p>
+        <div id="flights-places"></div>
+        <form id="flights-form">
+          <div id="flights-date">
+            <label for="flights-day" data-text="flightsDay"></label>
+            <input type="date" id="flights-day" required>
+          </div>
+          <div id="flights-start">
+            <p id="flights-privacy" data-text="flightsPrivacy"></p>
+            <button type="submit" class="main-button" aria-describedby="flights-privacy" data-text="flightsSearch"></button>
+          </div>
+          <p id="flights-error" role="alert"></p>
+        </form>
+        <div id="flights-notes"></div>
+        <ul id="offers"></ul>
+      </section>
+
       <div class="actions">
         <button type="button" class="main-button" id="confirm" data-text="confirm"></button>
         <button type="button" class="main-button" id="another" data-text="another"></button>

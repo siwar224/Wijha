@@ -26,6 +26,7 @@ function firstState() {
     error: null, // { key, n }: a sentence of texts.js
     notice: null, // the key of a sentence that is not an error
     voice: null, // the recording in progress, see voice.js
+    flights: null, // the flight search, see flights.js
   };
 }
 
@@ -83,10 +84,17 @@ function formatDates({ start_date, end_date, travel_month }) {
 }
 
 function formatBudget({ budget_amount: amount, budget_currency: currency }) {
-  if (amount === null) return currency ?? "";
+  return amount === null ? currency ?? "" : formatMoney(amount, currency);
+}
+
+function formatMoney(amount, currency) {
   // Some Arabic regions write 4500 as "4.500", which others read as four and a half.
   // The French way, "4 500", is clear for everyone.
-  const numbers = new Intl.NumberFormat(language === "ar" ? "fr" : locale(), { maximumFractionDigits: 2 });
+  const numbers = new Intl.NumberFormat(language === "ar" ? "fr" : locale(), {
+    // 312 or 289.90, but never 289.9.
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
   // The code (TND) and not a symbol: "$" or "DT" is not clear for everyone.
   return [numbers.format(amount), currency].filter(Boolean).join(" ");
 }
@@ -160,6 +168,7 @@ function render() {
   $("trip").hidden = !state.answer;
   if (state.answer) {
     renderTrip(state.answer);
+    renderFlights();
   }
 }
 
@@ -350,6 +359,7 @@ async function send() {
     state.messages.push({ role: "app", text: answer.question });
   }
   state.answer = answer;
+  state.flights = null; // The offers were for the trip as it was before.
   if (!languageChosen) language = answer.brief.language;
 
   if (answer.status === "complete") {

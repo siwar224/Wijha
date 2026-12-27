@@ -30,4 +30,7 @@ class Settings(BaseSettings):
     local_base_url: str = "http://127.0.0.1:8080/v1"
     local_model: str = "qwen2.5-1.5b"
 
+    # Finds flights. Optional: everything else works without it.
+    duffel_token: SecretStr | None = None
+
     llm_timeout_seconds: float = Field(default=20, gt=0)
