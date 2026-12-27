@@ -53,3 +53,30 @@ class TripBrief(BaseModel):
             raise ValueError("travel_month must be empty when an exact date is given")
 
         return self
+
+
+class Message(BaseModel):
+    """One line of the conversation, sent back by the page each time."""
+
+    role: Literal["customer", "app"]
+    text: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
+    ]
+
+
+class TripRequest(BaseModel):
+    # Oldest first.
+    messages: list[Message]
+
+    @model_validator(mode="after")
+    def check_customer_wrote(self) -> Self:
+        if not any(message.role == "customer" for message in self.messages):
+            raise ValueError("at least one customer message is needed")
+        return self
+
+
+class TripResponse(BaseModel):
+    status: Literal["complete", "needs_info"]
+    brief: TripBrief
+    missing: list[str]
+    question: str | None

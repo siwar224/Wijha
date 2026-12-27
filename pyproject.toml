@@ -3,7 +3,13 @@ name = "wijha"
 version = "0.1.0"
 description = "Turns free-form travel requests into a validated trip brief"
 requires-python = ">=3.11"
-dependencies = ["pydantic>=2"]
+dependencies = [
+    "fastapi>=0.115",
+    "httpx>=0.28",
+    "pydantic>=2",
+    "pydantic-settings>=2",
+    "uvicorn>=0.30",
+]
 
 # Tools for developing the app, not for running it.
 [dependency-groups]

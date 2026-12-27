@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7dccd">
+  <title>Wijha</title>
+  <link rel="icon" type="image/png" href="/static/icon.png">
+  <link rel="stylesheet" href="/static/style.css">
+  <!-- "defer" runs these after the page is read, in this order. -->
+  <script src="/static/texts.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+
+<!-- data-view says which screen is shown: start, chat, recap or confirmed.
+     style.css hides what does not belong to it. -->
+<body data-view="start">
+
+  <!-- The background, drawn here so that no photo has to be licensed. -->
+  <svg class="scene" viewBox="0 0 1600 900" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+    <circle class="sun" cx="1130" cy="430" r="250" fill="#fbe9dc"/>
+    <path fill="#efc4b0" d="M0 640 Q200 560 420 610 T860 580 T1260 590 T1600 540 V900 H0Z"/>
+    <path fill="#dfa691" d="M0 700 Q260 630 520 680 T1000 650 T1600 640 V900 H0Z"/>
+    <path fill="#6f8a6c" d="M0 770 Q300 690 640 750 T1200 700 T1600 715 V900 H0Z"/>
+    <!-- A small white village on the hill. -->
+    <g fill="#fffaf5">
+      <path d="M1180 712 v-46 h54 v46z M1240 710 v-70 h46 v70z M1292 712 v-40 h70 v40z M1368 714 v-58 h44 v58z"/>
+      <path d="M1186 666 a21 21 0 0 1 42 0z M1372 656 a18 18 0 0 1 36 0z"/>
+      <path d="M1304 672 v-92 h26 v92z M1306 573 v-20 h22 v20z"/>
+    </g>
+    <g fill="#2f4b31">
+      <path d="M1300 580 h34 v-7 h-34z M1306 553 a11 13 0 0 1 22 0z"/>
+      <path d="M1200 712 v-18 a7 7 0 0 1 14 0 v18z M1256 710 v-22 a7 7 0 0 1 14 0 v22z M1384 714 v-20 a7 7 0 0 1 14 0 v20z"/>
+      <path d="M1150 720 q-14 -50 0 -96 q14 46 0 96z M1428 722 q-13 -44 0 -84 q13 40 0 84z M1452 724 q-16 -58 0 -110 q16 52 0 110z"/>
+    </g>
+    <path fill="#48664a" d="M0 830 Q360 730 760 800 T1600 750 V900 H0Z"/>
+    <path fill="#2f4b31" d="M0 870 Q420 800 900 860 T1600 820 V900 H0Z"/>
+    <path class="trail" d="M760 520 Q1040 120 1470 190" pathLength="1"/>
+    <g transform="translate(1470 190) rotate(9) scale(2.6)"><path class="plane" d="M13 0Q13-1.7 9-1.7H3L-3-11H-6L-3.4-1.7H-9L-11.5-5H-13.5L-12 0L-13.5 5H-11.5L-9 1.7H-3.4L-6 11H-3L3 1.7H9Q13 1.7 13 0Z"/></g>
+  </svg>
+
+  <header>
+    <img class="logo" src="/static/logo.png" alt="Wijha" width="400" height="400">
+    <button type="button" class="quiet" id="restart" data-text="restart"></button>
+    <select id="language" aria-label="Language, langue, اللغة">
+      <option value="en" lang="en">English</option>
+      <option value="fr" lang="fr">Français</option>
+      <option value="ar" lang="ar">العربية</option>
+    </select>
+  </header>
+
+  <main>
+    <section class="talk">
+      <div class="hero">
+        <h1 data-text="headline"></h1>
+        <p data-text="intro"></p>
+      </div>
+
+      <div id="conversation" role="log"></div>
+
+      <form id="form" novalidate>
+        <label for="message" id="label"></label>
+        <!-- dir="auto": the browser picks right-to-left when the text is Arabic. -->
+        <textarea id="message" rows="2" dir="auto" enterkeyhint="send"></textarea>
+        <div class="actions">
+          <span id="counter"></span>
+          <button type="button" class="quiet" id="back" data-text="backToRecap" hidden></button>
+          <button type="submit" class="main-button" id="send" data-text="send"></button>
+        </div>
+        <p id="error" role="alert"></p>
+      </form>
+
+      <div class="examples">
+        <p data-text="examples"></p>
+        <button type="button" lang="en" dir="ltr">Rome in April with my two kids, flying from Tunis</button>
+        <button type="button" lang="fr" dir="ltr">Une semaine à Marrakech à deux, budget 1 500 €</button>
+        <button type="button" lang="ar" dir="rtl">أريد السفر من تونس إلى إسطنبول لمدة 5 ليالٍ</button>
+      </div>
+    </section>
+
+    <aside class="trip" id="trip" aria-labelledby="trip-title">
+      <h2 id="trip-title" data-text="yourTrip"></h2>
+      <div class="route" id="trip-route"></div>
+      <p id="progress"></p>
+      <dl id="trip-facts"></dl>
+    </aside>
+
+    <section class="recap" aria-labelledby="recap-title">
+      <h2 id="recap-title" tabindex="-1"></h2>
+      <p id="recap-intro"></p>
+      <article class="sheet">
+        <div class="route" id="recap-route"></div>
+        <dl id="recap-facts"></dl>
+      </article>
+      <div class="actions">
+        <button type="button" class="main-button" id="confirm" data-text="confirm"></button>
+        <button type="button" class="main-button" id="another" data-text="another"></button>
+        <button type="button" class="second-button" id="change" data-text="change"></button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Copied into each .route: two cities, and a plane on the path between them. -->
+  <template id="route">
+    <svg viewBox="0 0 300 84" aria-hidden="true">
+      <path class="path" d="M14 70 Q150 -30 286 70"/>
+      <path class="flown" d="M14 70 Q150 -30 286 70" pathLength="1"/>
+      <circle cx="14" cy="70" r="5"/><circle cx="286" cy="70" r="5"/>
+      <path class="plane" d="M13 0Q13-1.7 9-1.7H3L-3-11H-6L-3.4-1.7H-9L-11.5-5H-13.5L-12 0L-13.5 5H-11.5L-9 1.7H-3.4L-6 11H-3L3 1.7H9Q13 1.7 13 0Z"/>
+    </svg>
+    <dl>
+      <div><dt data-text="from"></dt><dd class="from"></dd></div>
+      <div><dt data-text="to"></dt><dd class="to"></dd></div>
+    </dl>
+  </template>
+
+  <noscript>Wijha needs JavaScript. Wijha a besoin de JavaScript. يحتاج الموقع إلى JavaScript.</noscript>
+</body>
+</html>
