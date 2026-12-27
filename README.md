@@ -20,9 +20,10 @@ Wijha prepares the request only. It does not search for flights or hotels or mak
 
 - **Three languages.** The web page and the questions are available in French, Arabic and English, with a right-to-left layout for Arabic.
 - **Only what the customer said.** The model is told to use only the customer's words and to leave everything else empty.
+- **Voice messages.** Customers can speak instead of typing. The recording becomes text that they check before sending.
 - **Relevant questions.** Wijha asks only for missing details, at most two questions at a time.
 - **Hosted or local model.** One setting switches between a model on Groq and a model running on your own computer.
-- **No stored conversations.** The server keeps nothing between requests and never logs message text. With the hosted model, messages are sent to Groq.
+- **No stored conversations.** The server keeps nothing between requests and never logs message text. With the hosted model, messages are sent to Groq. Voice recordings always go to Groq to be turned into text.
 
 ## How it works
 
@@ -43,7 +44,7 @@ The language model has one job: turning free text into fields. Everything that c
 | --- | --- | --- |
 | Read the messages and fill in the fields | Language model | `app/prompts/extract_v1.txt` |
 | Check types, limits and dates | Pydantic | `app/schemas.py` |
-| Retry after a failure | Python | `app/extractor.py` |
+| Retry after a failure | Python | `app/llm/retries.py`, `app/extractor.py` |
 | List the missing details | Python | `app/completeness.py` |
 | Write the next question | Fixed sentences | `app/questions.py` |
 
@@ -115,16 +116,17 @@ Wijha can also use a model served by `llama-server`, which is part of [llama.cpp
 llama-server -m path/to/model.gguf --port 8080
 ```
 
-Then set `LLM_PROVIDER=local` in `.env` and restart the app. No API key is needed.
+Then set `LLM_PROVIDER=local` in `.env` and restart the app. Typed messages then need no API key. Voice messages still need the Groq key.
 
 ### Settings
 
 | Name | Default | Purpose |
 | --- | --- | --- |
 | `LLM_PROVIDER` | `hosted` | `hosted` for Groq, `local` for llama.cpp |
-| `GROQ_API_KEY` | none | Required for the hosted model |
+| `GROQ_API_KEY` | none | Required for the hosted model and for voice messages |
 | `GROQ_MODEL` | `qwen/qwen3.8-27b` | Model used on Groq |
 | `GROQ_REASONING_EFFORT` | `none` | How much the hosted model thinks before it answers |
+| `GROQ_WHISPER_MODEL` | `whisper-large-v3` | Model that turns voice messages into text |
 | `LOCAL_BASE_URL` | `http://127.0.0.1:8080/v1` | Address of the local model server |
 | `LOCAL_MODEL` | `qwen2.5-1.5b` | Name of the local model |
 | `LLM_TIMEOUT_SECONDS` | `20` | How long to wait for a model |
@@ -194,25 +196,42 @@ A brief is complete when it has:
 | `503` | The rate limit is reached |
 | `504` | The model took too long |
 
+### `POST /transcriptions`
+
+Turns a voice recording into text. The request body is the recording itself, up to 5 MB, with its format in the `Content-Type` header (`audio/webm`, `audio/mp4` or `audio/ogg`). The response contains the text, which is empty if no words were heard:
+
+```json
+{"text": "Rome in April with my two kids, flying from Tunis"}
+```
+
+The errors above from `500` to `504` also apply here, apart from the invalid answer. In addition:
+
+| Error | Meaning |
+| --- | --- |
+| `400` | The recording is empty |
+| `413` | The recording is too long |
+| `415` | The recording's format is not supported |
+
 ## Tests
 
 ```bash
 python -m pytest
 ```
 
-The tests use simulated model answers, so they need neither an API key nor a network connection. They cover the brief's rules, the missing details, the questions in all three languages, timeouts, rate limits and invalid answers. GitHub Actions runs them on every pull request and on every push to `main`.
+The tests use simulated model answers, so they need neither an API key nor a network connection. They cover the brief's rules, the missing details, the questions in all three languages, voice messages, timeouts, rate limits and invalid answers. GitHub Actions runs them on every pull request and on every push to `main`.
 
 ## Project structure
 
 ```text
 app/
-  main.py            API endpoint and web page
-  extractor.py       Conversation to checked brief, with retries
+  main.py            API endpoints and web page
+  extractor.py       Conversation to checked brief
+  speech.py          Voice recording to text
   schemas.py         Fields of the brief and their rules
   completeness.py    Which details are missing
   questions.py       Questions in French, Arabic and English
   config.py          Settings from .env
-  llm/               Hosted and local model clients
+  llm/               Hosted and local model clients, and retries
   prompts/           Instructions for the model
   static/            Web page, written in plain HTML, CSS and JavaScript
 tests/               Automated tests
@@ -220,16 +239,16 @@ tests/               Automated tests
 
 ## Status
 
-The web page, the API and both model clients are in place and covered by automated tests with simulated model answers. The quality of the answers from real models has not been measured yet.
-
-The page has a **Speak** button that records a voice message, but the server cannot turn speech into text yet, so customers have to type their request for now.
+The web page, the API, voice messages and both model clients are in place and covered by automated tests with simulated model answers. The quality of the answers from real models has not been measured yet.
 
 Planned next:
 
-- voice messages, by turning recordings into text on the server
 - an evaluation on 50 labelled messages, comparing the hosted and local models on quality, cost and speed
 - a Docker image
 
-## Credits
+## License
 
-The page uses the [El Messiri](app/static/fonts/el-messiri-LICENSE.txt) and [Readex Pro](app/static/fonts/readex-pro-LICENSE.txt) fonts, both under the SIL Open Font License.
+Wijha's code is available under the [MIT License](LICENSE). Two things are not covered by it:
+
+- the fonts [El Messiri](app/static/fonts/el-messiri-LICENSE.txt) and [Readex Pro](app/static/fonts/readex-pro-LICENSE.txt), which are under the SIL Open Font License
+- the Wijha logo, which may not be reused without permission

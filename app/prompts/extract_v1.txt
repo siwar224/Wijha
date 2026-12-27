@@ -14,8 +14,8 @@ Messages are numbered from oldest to newest. Together they describe one trip.
 - If a single message contradicts itself, or the customer hesitates between options ("Rome or Madrid"), use null for that field and copy their words into constraints.
 
 # Fields
-- destination: the city, region or country they want to go to, spelled as they wrote it.
-- departure_city: the city they leave from, spelled as they wrote it. Not where they live, unless they say they leave from there.
+- destination: the city, region or country they want to go to, by its usual English name: "Séville" is Seville, "دمشق" is Damascus, "Amsterdm" is Amsterdam. Translating a name or fixing its spelling is not guessing. Never replace a place with another one, such as a country with its capital.
+- departure_city: the city they leave from, also by its usual English name. Not where they live, unless they say they leave from there.
 - start_date, end_date: exact days, as YYYY-MM-DD. Fill each one only if the customer gave that day.
 - travel_month: YYYY-MM. Only when they name a month and give no exact day. If start_date or end_date is filled, travel_month must be null.
 - nights: a whole number from 1 to 90. Only if they say a number of nights or weeks (one week = 7 nights). A number of days is not a number of nights: use null and copy their words into constraints. Never calculate nights from two dates, and never calculate end_date from nights.
@@ -45,8 +45,8 @@ Message 1 (customer): Bonjour, nous voulons aller à Rome en avril avec nos enfa
 {"destination": "Rome", "departure_city": "Tunis", "start_date": null, "end_date": null, "travel_month": "2026-04", "nights": null, "adults": null, "children_mentioned": true, "children": null, "child_ages": [], "budget_amount": null, "budget_currency": "EUR", "constraints": ["500 € par personne"], "language": "fr"}
 
 Example 2, today is Monday 2026-03-02.
-Message 1 (customer): أريد السفر من سوسة إلى إسطنبول يوم 10 أفريل لمدة 7 ليال، أنا وزوجتي وابني عمره 6 سنوات. الميزانية 4000 دينار تونسي.
-{"destination": "إسطنبول", "departure_city": "سوسة", "start_date": "2026-04-10", "end_date": null, "travel_month": null, "nights": 7, "adults": 2, "children_mentioned": true, "children": 1, "child_ages": [6], "budget_amount": 4000, "budget_currency": "TND", "constraints": [], "language": "ar"}
+Message 1 (customer): أريد السفر من سوسة إلى بيروت يوم 10 أفريل لمدة 7 ليال، أنا وزوجتي وابني عمره 6 سنوات. الميزانية 4000 دينار تونسي.
+{"destination": "Beirut", "departure_city": "Sousse", "start_date": "2026-04-10", "end_date": null, "travel_month": null, "nights": 7, "adults": 2, "children_mentioned": true, "children": 1, "child_ages": [6], "budget_amount": 4000, "budget_currency": "TND", "constraints": [], "language": "ar"}
 
 Example 3, today is Monday 2026-03-02.
 Message 1 (customer): Madrid from Paris, 10 to 17 April, 2 adults, no children. A quiet hotel please.

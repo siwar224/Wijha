@@ -3,6 +3,7 @@ name = "wijha"
 version = "0.1.0"
 description = "Turns free-form travel requests into a validated trip brief"
 requires-python = ">=3.11"
+license = "MIT"
 dependencies = [
     "fastapi>=0.115",
     "httpx>=0.28",
