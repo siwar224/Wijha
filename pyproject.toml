@@ -3,7 +3,7 @@ name = "wijha"
 version = "0.1.0"
 description = "Turns free-form travel requests into a validated trip brief"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["pydantic>=2"]
 
 # Tools for developing the app, not for running it.
 [dependency-groups]
@@ -12,3 +12,7 @@ dev = ["pytest>=9"]
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+
+# Install only the dependencies: the app runs from this folder.
+[tool.setuptools]
+packages = []
