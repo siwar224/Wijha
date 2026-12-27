@@ -7,8 +7,13 @@
 const TEXTS = {
   en: {
     headline: "Tell us where you want to go, in your own words",
-    intro: "Write as you would to a friend. Wijha notes the details and asks only for what is missing.",
-    examples: "Or start from an example:",
+    intro: "Write as you would to a friend, in English, French or Arabic. Wijha notes the details and asks only for what is missing.",
+    examples: "Or start from an example",
+    exampleTrips: [
+      { place: "Rome", text: "Rome in April with my two kids, flying from Tunis" },
+      { place: "Marrakech", text: "A week in Marrakech for two, budget 1,500 EUR" },
+      { place: "Istanbul", text: "From Tunis to Istanbul for 5 nights, a quiet hotel" },
+    ],
     restart: "Start over",
     labelStart: "Describe your trip",
     labelReply: "Your reply",
@@ -53,8 +58,13 @@ const TEXTS = {
 
   fr: {
     headline: "Dites-nous où vous voulez aller, avec vos propres mots",
-    intro: "Écrivez comme à un ami. Wijha note les détails et ne demande que ce qui manque.",
-    examples: "Ou partez d'un exemple :",
+    intro: "Écrivez comme à un ami, en français, en arabe ou en anglais. Wijha note les détails et ne demande que ce qui manque.",
+    examples: "Ou partez d'un exemple",
+    exampleTrips: [
+      { place: "Rome", text: "Rome en avril avec mes deux enfants, départ de Tunis" },
+      { place: "Marrakech", text: "Une semaine à Marrakech à deux, budget 1 500 EUR" },
+      { place: "Istanbul", text: "De Tunis à Istanbul pour 5 nuits, un hôtel calme" },
+    ],
     restart: "Recommencer",
     labelStart: "Décrivez votre voyage",
     labelReply: "Votre réponse",
@@ -99,8 +109,13 @@ const TEXTS = {
 
   ar: {
     headline: "أخبرونا إلى أين تريدون السفر، بكلماتكم",
-    intro: "اكتبوا كما تكتبون إلى صديق. وجهة تسجّل التفاصيل ولا تسأل إلا عمّا ينقص.",
-    examples: "أو ابدؤوا بمثال:",
+    intro: "اكتبوا كما تكتبون إلى صديق، بالعربية أو الفرنسية أو الإنجليزية. وجهة تسجّل التفاصيل ولا تسأل إلا عمّا ينقص.",
+    examples: "أو ابدؤوا بمثال",
+    exampleTrips: [
+      { place: "روما", text: "روما في شهر أفريل مع طفليّ، والانطلاق من تونس" },
+      { place: "مراكش", text: "أسبوع في مراكش لشخصين، الميزانية 1500 يورو" },
+      { place: "إسطنبول", text: "من تونس إلى إسطنبول لمدة 5 ليالٍ، في فندق هادئ" },
+    ],
     restart: "البدء من جديد",
     labelStart: "صفوا رحلتكم",
     labelReply: "ردّكم",

@@ -28,8 +28,10 @@ function firstState() {
 }
 
 let state = firstState();
-let language = navigator.languages.map((tag) => tag.slice(0, 2)).find((code) => code in TEXTS) ?? "en";
-let languageChosen = false; // true once the customer picks one in the list
+// English first. The page then follows the language the customer writes in, unless
+// they choose one themselves.
+let language = "en";
+let languageChosen = false;
 
 const $ = (id) => document.getElementById(id);
 const messageBox = $("message");
@@ -145,17 +147,32 @@ function render() {
   document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
   document.body.dataset.view = state.view;
   document.title = `Wijha: ${t(state.view === "confirmed" ? "confirmedTitle" : "headline")}`;
-  $("language").value = language;
+  document.querySelector(`[name="language"][value="${language}"]`).checked = true;
   for (const node of document.querySelectorAll("[data-text]")) {
     node.textContent = t(node.dataset.text);
   }
 
+  renderExamples();
   renderConversation();
   renderForm();
   $("trip").hidden = !state.answer;
   if (state.answer) {
     renderTrip(state.answer);
   }
+}
+
+function renderExamples() {
+  $("examples").replaceChildren(...t("exampleTrips").map(({ place, text }) => {
+    const button = element("button");
+    button.type = "button";
+    button.append(element("strong", place), element("span", text));
+    button.addEventListener("click", () => {
+      messageBox.value = text;
+      renderCounter();
+      messageBox.focus();
+    });
+    return button;
+  }));
 }
 
 function renderConversation() {
@@ -368,19 +385,13 @@ messageBox.addEventListener("keydown", (event) => {
   }
 });
 
-for (const example of document.querySelectorAll(".examples button")) {
-  example.addEventListener("click", () => {
-    messageBox.value = example.textContent;
-    renderCounter();
-    messageBox.focus();
+for (const choice of document.querySelectorAll('[name="language"]')) {
+  choice.addEventListener("change", () => {
+    language = choice.value;
+    languageChosen = true;
+    render();
   });
 }
-
-$("language").addEventListener("change", (event) => {
-  language = event.target.value;
-  languageChosen = true;
-  render();
-});
 
 $("confirm").addEventListener("click", () => showView("confirmed"));
 $("change").addEventListener("click", () => showView("chat"));

@@ -23,12 +23,12 @@
     <path fill="#dfa691" d="M0 700 Q260 630 520 680 T1000 650 T1600 640 V900 H0Z"/>
     <path fill="#6f8a6c" d="M0 770 Q300 690 640 750 T1200 700 T1600 715 V900 H0Z"/>
     <!-- A small white village on the hill. -->
-    <g fill="#fffaf5">
+    <g class="village" fill="#fffaf5">
       <path d="M1180 712 v-46 h54 v46z M1240 710 v-70 h46 v70z M1292 712 v-40 h70 v40z M1368 714 v-58 h44 v58z"/>
       <path d="M1186 666 a21 21 0 0 1 42 0z M1372 656 a18 18 0 0 1 36 0z"/>
       <path d="M1304 672 v-92 h26 v92z M1306 573 v-20 h22 v20z"/>
     </g>
-    <g fill="#2f4b31">
+    <g class="village" fill="#2f4b31">
       <path d="M1300 580 h34 v-7 h-34z M1306 553 a11 13 0 0 1 22 0z"/>
       <path d="M1200 712 v-18 a7 7 0 0 1 14 0 v18z M1256 710 v-22 a7 7 0 0 1 14 0 v22z M1384 714 v-20 a7 7 0 0 1 14 0 v20z"/>
       <path d="M1150 720 q-14 -50 0 -96 q14 46 0 96z M1428 722 q-13 -44 0 -84 q13 40 0 84z M1452 724 q-16 -58 0 -110 q16 52 0 110z"/>
@@ -42,11 +42,14 @@
   <header>
     <img class="logo" src="/static/logo.png" alt="Wijha" width="400" height="400">
     <button type="button" class="quiet" id="restart" data-text="restart"></button>
-    <select id="language" aria-label="Language, langue, اللغة">
-      <option value="en" lang="en">English</option>
-      <option value="fr" lang="fr">Français</option>
-      <option value="ar" lang="ar">العربية</option>
-    </select>
+    <!-- Radio buttons, so the arrow keys and screen readers work without any code.
+         Phones show the short name, but a screen reader always reads the full one. -->
+    <fieldset class="languages">
+      <legend>Language, langue, اللغة</legend>
+      <label lang="en"><input type="radio" name="language" value="en" aria-label="English"><span class="full">English</span><span class="short">EN</span></label>
+      <label lang="fr"><input type="radio" name="language" value="fr" aria-label="Français"><span class="full">Français</span><span class="short">FR</span></label>
+      <label lang="ar"><input type="radio" name="language" value="ar" aria-label="العربية"><span class="full">العربية</span><span class="short">عربي</span></label>
+    </fieldset>
   </header>
 
   <main>
@@ -72,9 +75,7 @@
 
       <div class="examples">
         <p data-text="examples"></p>
-        <button type="button" lang="en" dir="ltr">Rome in April with my two kids, flying from Tunis</button>
-        <button type="button" lang="fr" dir="ltr">Une semaine à Marrakech à deux, budget 1 500 €</button>
-        <button type="button" lang="ar" dir="rtl">أريد السفر من تونس إلى إسطنبول لمدة 5 ليالٍ</button>
+        <div id="examples"></div>
       </div>
     </section>
 
