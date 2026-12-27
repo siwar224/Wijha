@@ -59,3 +59,22 @@ jobs:
         run: docker build --tag "$IMAGE" .
       - name: Publish the image
         run: docker push "$IMAGE"
+  
+  release:
+    if: github.ref_type == 'tag'
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Create the release
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --verify-tag \
+            --title "Wijha ${GITHUB_REF_NAME#v}" \
+            --notes-file "docs/releases/$GITHUB_REF_NAME.md" \
+            --prerelease=${{ startsWith(github.ref_name, 'v0.') }}
+        env:
+          GH_TOKEN: ${{ github.token }}

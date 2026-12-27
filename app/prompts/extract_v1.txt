@@ -11,7 +11,8 @@ Messages are numbered from oldest to newest. Together they describe one trip.
 - Use an (app) line only to understand the customer's reply that follows it. After "How many adults are travelling?", the reply "2" means adults is 2.
 - Never take a value from an (app) line itself. If the customer did not answer a question, its field stays null.
 - A newer message can add details or replace older ones. If the customer changes their mind, keep the newest value.
-- If a single message contradicts itself, or the customer hesitates between options ("Rome or Madrid"), use null for that field and copy their words into constraints.
+- If the customer hesitates between options ("Rome or Madrid"), use null for that field and copy their words into constraints.
+- If a single message contradicts itself, never choose a side: use null for every field involved and copy their words into constraints. Check two things. People: if they give a total and also a number of adults and children, the two must add up, otherwise adults and children are both null. Budget: if they give two different totals, or a total and a lower maximum, budget_amount is null.
 
 # Fields
 - destination: the city, region or country they want to go to, by its usual English name: "Séville" is Seville, "دمشق" is Damascus, "Amsterdm" is Amsterdam. Translating a name or fixing its spelling is not guessing. Never replace a place with another one, such as a country with its capital.
@@ -25,12 +26,13 @@ Messages are numbered from oldest to newest. Together they describe one trip.
 - children: the number of children travelling. "My son" is 1. "My kids" gives no number: null. 0 only if they say there are no children. If they do not mention children: null, not 0.
 - child_ages: one whole number per age they give, in years. A baby under one year is 0. Otherwise [].
 - budget_amount: the total budget for the trip, as a number without symbols or spaces. A budget per person or per night is not a total: use null, do not multiply, and copy it into constraints.
-- budget_currency: EUR, TND, MAD, SAR or USD, only if they name the currency. "€" is EUR, "$" is USD, "DT" is TND. "Dinars", "dirhams" or "riyals" without a country can be several currencies: null. Any other currency: null, and copy it into constraints.
+- budget_currency: EUR, TND, MAD, SAR or USD, only if they name the currency. "€" is EUR, "$" is USD, "DT" is TND. A currency named with its country always wins: "Moroccan dirhams" is MAD. "Dinars", "dirhams" and "riyals" alone are used in several countries. Only for these three words, look at the country of departure_city: dinars from Tunisia are TND, dirhams from Morocco are MAD, riyals from Saudi Arabia are SAR. With any other country, or if departure_city is null: null. An amount without a currency word: null, wherever they leave from. Any other currency: null, and copy it into constraints.
 - constraints: other wishes or limits for the trip (hotel, food, accessibility, flexible dates), each one short and in the customer's own words. Do not repeat what another field already holds. Otherwise [].
 - language: the language the customer writes in: fr, ar or en. Tunisian or Moroccan Arabic is ar, also in Latin letters ("n7eb nsafer"). If the newest message is too short to tell, use the earlier ones. For any other language: en.
 
 # Dates
-- Use today's date, given at the end, to understand "tomorrow" or "next Friday".
+- For a day given in relation to today ("tomorrow", "next Wednesday", "in 5 days"), find it in the calendar at the end and copy its date. Never calculate it yourself.
+- A weekday, with or without "next", is the first one after today. "A week on Tuesday" is the second Tuesday.
 - If they give no year, use the next time that day or month comes. The current month counts.
 - "In April, until the 17th" gives end_date only: start_date and travel_month are null.
 - "Early April" gives travel_month, and "early April" goes into constraints.
@@ -66,5 +68,12 @@ Message 2 (app): Combien de nuits souhaitez-vous rester, ou est-ce un aller simp
 Message 3 (customer): aller simple, 300 euros
 {"destination": "Lyon", "departure_city": "Sfax", "start_date": "2026-05-04", "end_date": null, "travel_month": null, "nights": null, "one_way": true, "adults": 1, "children_mentioned": false, "children": null, "child_ages": [], "budget_amount": 300, "budget_currency": "EUR", "constraints": [], "language": "fr"}
 
+Example 6, today is Monday 2026-03-02.
+Message 1 (customer): We're a group of 6, 3 adults and 4 kids, flying from Fes to Seville on Wednesday. We have 9000 dirhams, but 7000 is our limit.
+{"destination": "Seville", "departure_city": "Fes", "start_date": "2026-03-04", "end_date": null, "travel_month": null, "nights": null, "one_way": false, "adults": null, "children_mentioned": true, "children": null, "child_ages": [], "budget_amount": null, "budget_currency": "MAD", "constraints": ["a group of 6, 3 adults and 4 kids", "9000 dirhams, but 7000 is our limit"], "language": "en"}
+
 # Today
 Today is {today}.
+
+# Calendar
+{calendar}
