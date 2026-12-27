@@ -1,0 +1,235 @@
+<p align="center">
+  <img src="docs/logo.png" alt="Wijha logo" width="180">
+</p>
+
+<h1 align="center">Wijha</h1>
+
+<p align="center">
+  Turns a travel request written in everyday French, Arabic or English into a checked, structured trip brief.
+</p>
+
+![Wijha home page in English, with a message box and example trips](docs/home.png)
+
+Travel customers rarely fill in every field of a form. They write "Rome in April with my two kids, flying from Tunis" and leave out the budget, the length of the stay and the children's ages.
+
+Wijha (وجهة, Arabic for "destination") reads that message, keeps what the customer said, and asks for the rest in the customer's own language. Once nothing is missing, it shows a summary for the customer to check and confirm.
+
+Wijha prepares the request only. It does not search for flights or hotels or make bookings, and confirming the summary does not send it anywhere.
+
+## Features
+
+- **Three languages.** The web page and the questions are available in French, Arabic and English, with a right-to-left layout for Arabic.
+- **Only what the customer said.** The model is told to use only the customer's words and to leave everything else empty.
+- **Relevant questions.** Wijha asks only for missing details, at most two questions at a time.
+- **Hosted or local model.** One setting switches between a model on Groq and a model running on your own computer.
+- **No stored conversations.** The server keeps nothing between requests and never logs message text. With the hosted model, messages are sent to Groq.
+
+## How it works
+
+```mermaid
+flowchart TD
+    A[Customer's messages] --> B[Language model fills in the brief]
+    B --> C{Does the brief<br>follow the rules?}
+    C -- "No: one more try" --> B
+    C -- Yes --> D[Python code lists what is missing]
+    D -- Something is missing --> E[Question in the customer's language]
+    E --> A
+    D -- Nothing is missing --> F[Summary to confirm]
+```
+
+The language model has one job: turning free text into fields. Everything that can be decided by a fixed rule is ordinary Python code:
+
+| Step | Done by | File |
+| --- | --- | --- |
+| Read the messages and fill in the fields | Language model | `app/prompts/extract_v1.txt` |
+| Check types, limits and dates | Pydantic | `app/schemas.py` |
+| Retry after a failure | Python | `app/extractor.py` |
+| List the missing details | Python | `app/completeness.py` |
+| Write the next question | Fixed sentences | `app/questions.py` |
+
+As a result, the same brief always leads to the same question, and these steps can be tested without calling a model.
+
+### When something goes wrong
+
+| Problem | What Wijha does |
+| --- | --- |
+| The model is slow or unavailable | Stops waiting after 20 seconds by default, then retries up to twice with a growing delay |
+| The rate limit is reached | Waits for the time the provider gives, or gives up at once if that is over 20 seconds |
+| The answer breaks a rule | Asks the model once more and says which rule was broken, then returns an error |
+| A message is empty or over 2,000 characters | Refuses it before calling the model |
+
+## Getting started
+
+You need Python 3.11 or newer, and either a [Groq API key](https://console.groq.com/keys) or a local model.
+
+**1. Get the code**
+
+```bash
+git clone https://github.com/siwar224/Wijha.git
+cd Wijha
+python -m venv .venv
+```
+
+**2. Activate the virtual environment**
+
+On Windows (PowerShell):
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+On macOS or Linux:
+
+```bash
+source .venv/bin/activate
+```
+
+**3. Install the dependencies**
+
+```bash
+python -m pip install --upgrade pip
+python -m pip install -e . --group dev
+```
+
+**4. Create your settings file**
+
+```bash
+cp .env.example .env
+```
+
+Open `.env` and add your key after `GROQ_API_KEY=`. Git ignores this file, so the key stays on your computer.
+
+**5. Start the app**
+
+```bash
+python -m uvicorn app.main:app --reload
+```
+
+Open <http://127.0.0.1:8000> to use the page, or <http://127.0.0.1:8000/docs> to explore the API.
+
+### Using a local model
+
+Wijha can also use a model served by `llama-server`, which is part of [llama.cpp](https://github.com/ggml-org/llama.cpp):
+
+```bash
+llama-server -m path/to/model.gguf --port 8080
+```
+
+Then set `LLM_PROVIDER=local` in `.env` and restart the app. No API key is needed.
+
+### Settings
+
+| Name | Default | Purpose |
+| --- | --- | --- |
+| `LLM_PROVIDER` | `hosted` | `hosted` for Groq, `local` for llama.cpp |
+| `GROQ_API_KEY` | none | Required for the hosted model |
+| `GROQ_MODEL` | `qwen/qwen3.8-27b` | Model used on Groq |
+| `GROQ_REASONING_EFFORT` | `none` | How much the hosted model thinks before it answers |
+| `LOCAL_BASE_URL` | `http://127.0.0.1:8080/v1` | Address of the local model server |
+| `LOCAL_MODEL` | `qwen2.5-1.5b` | Name of the local model |
+| `LLM_TIMEOUT_SECONDS` | `20` | How long to wait for a model |
+
+## API
+
+### `POST /trip-requests`
+
+The server keeps nothing between requests, so each request contains the whole conversation, oldest message first. `role` is `customer` for the customer's messages and `app` for Wijha's questions.
+
+```json
+{
+  "messages": [
+    {"role": "customer", "text": "Rome in April with my two kids, flying from Tunis"}
+  ]
+}
+```
+
+Example response, for a request sent in December 2026:
+
+```json
+{
+  "status": "needs_info",
+  "brief": {
+    "destination": "Rome",
+    "departure_city": "Tunis",
+    "start_date": null,
+    "end_date": null,
+    "travel_month": "2027-04",
+    "nights": null,
+    "adults": null,
+    "children_mentioned": true,
+    "children": 2,
+    "child_ages": [],
+    "budget_amount": null,
+    "budget_currency": null,
+    "constraints": [],
+    "language": "en"
+  },
+  "missing": [
+    "nights",
+    "adults",
+    "child_ages",
+    "budget_amount",
+    "budget_currency"
+  ],
+  "question": "How many nights would you like to stay? How many adults are travelling?"
+}
+```
+
+`status` is `needs_info` while details are missing and `complete` when the brief is ready. `question` is `null` once the brief is complete.
+
+A brief is complete when it has:
+
+- a destination and a departure city
+- a start date or a travel month
+- an end date or a number of nights
+- the number of adults
+- the number of children and their ages, if the customer mentions children
+- a total budget in EUR, TND, MAD, SAR or USD
+
+| Error | Meaning |
+| --- | --- |
+| `422` | The request is not valid, for example an empty message |
+| `500` | The Groq API key is missing |
+| `502` | The model is unavailable, or its answer was invalid twice |
+| `503` | The rate limit is reached |
+| `504` | The model took too long |
+
+## Tests
+
+```bash
+python -m pytest
+```
+
+The tests use simulated model answers, so they need neither an API key nor a network connection. They cover the brief's rules, the missing details, the questions in all three languages, timeouts, rate limits and invalid answers. GitHub Actions runs them on every pull request and on every push to `main`.
+
+## Project structure
+
+```text
+app/
+  main.py            API endpoint and web page
+  extractor.py       Conversation to checked brief, with retries
+  schemas.py         Fields of the brief and their rules
+  completeness.py    Which details are missing
+  questions.py       Questions in French, Arabic and English
+  config.py          Settings from .env
+  llm/               Hosted and local model clients
+  prompts/           Instructions for the model
+  static/            Web page, written in plain HTML, CSS and JavaScript
+tests/               Automated tests
+```
+
+## Status
+
+The web page, the API and both model clients are in place and covered by automated tests with simulated model answers. The quality of the answers from real models has not been measured yet.
+
+The page has a **Speak** button that records a voice message, but the server cannot turn speech into text yet, so customers have to type their request for now.
+
+Planned next:
+
+- voice messages, by turning recordings into text on the server
+- an evaluation on 50 labelled messages, comparing the hosted and local models on quality, cost and speed
+- a Docker image
+
+## Credits
+
+The page uses the [El Messiri](app/static/fonts/el-messiri-LICENSE.txt) and [Readex Pro](app/static/fonts/readex-pro-LICENSE.txt) fonts, both under the SIL Open Font License.

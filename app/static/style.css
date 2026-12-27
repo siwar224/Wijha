@@ -1,0 +1,243 @@
+/* Fonts: free to use publicly (SIL Open Font License, see the fonts folder).
+   Each family has a Latin file and an Arabic one, loaded only when needed. */
+@font-face { font-family: "El Messiri"; src: url("fonts/el-messiri-latin.woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "El Messiri"; src: url("fonts/el-messiri-arabic.woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0600-06FF; }
+@font-face { font-family: "Readex Pro"; src: url("fonts/readex-pro-latin.woff2"); font-weight: 160 700; font-display: swap; }
+@font-face { font-family: "Readex Pro"; src: url("fonts/readex-pro-arabic.woff2"); font-weight: 160 700; font-display: swap; unicode-range: U+0600-06FF; }
+
+/* Colors from the logo. Light only: the logo's green text needs a light background. */
+:root {
+  color-scheme: light;
+  --green: #2f4b31;
+  --green-soft: #56705a;
+  --sky: #f7dccd;
+  --light: #fff9f4;
+  --clay: #e0a08d;
+  --clay-dark: #9c4a35;
+  --line: #ead3c5;
+  --error: #a3201a;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0 max(20px, env(safe-area-inset-left)) 32px;
+  font: 300 17px/1.6 "Readex Pro", system-ui, sans-serif;
+  color: var(--green);
+  background: var(--sky);
+}
+h1, h2, p, dl, dd { margin: 0; }
+h1, h2, .route dd { font-family: "El Messiri", Georgia, serif; font-weight: 600; line-height: 1.2; text-wrap: balance; }
+h2 { font-size: clamp(26px, 4vw, 34px); }
+h2:focus { outline: none; }
+:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+
+/* ---------- Background ---------- */
+.scene { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; }
+[dir="rtl"] .scene, [dir="rtl"] .route svg { transform: scaleX(-1); }
+.scene .plane { fill: var(--green); }
+.trail { fill: none; stroke: var(--clay); stroke-width: 6; stroke-linecap: round; stroke-dasharray: 1; }
+/* The sky is for the first screen. Afterwards the trip itself has the plane. */
+body:not([data-view="start"]) .scene :is(.trail, .plane) { opacity: 0; transition: opacity 0.6s; }
+
+/* ---------- Top of the page ---------- */
+header { display: flex; align-items: center; gap: 12px; max-width: 1160px; margin: 0 auto; padding: 12px 0; }
+.logo { width: 92px; height: 92px; margin-inline-end: auto; }
+[data-view="start"] .logo { width: 116px; height: 116px; }
+[data-view="start"] #restart, [data-view="confirmed"] #restart { display: none; }
+
+/* The three languages side by side, the current one filled in. */
+.languages { display: flex; gap: 4px; margin: 0; padding: 4px; background: var(--light); border: 1px solid var(--line); border-radius: 14px; }
+.languages legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.languages label {
+  position: relative; display: grid; place-items: center; min-width: 44px; min-height: 44px; margin: 0; padding: 0 14px;
+  border-radius: 10px; font-weight: 400; cursor: pointer; transition: background 0.2s, color 0.2s;
+}
+/* The radio button is invisible but covers its label, so it still gets clicks and focus. */
+.languages input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.languages label:hover { background: var(--sky); }
+.languages label:has(:checked) { color: var(--light); background: var(--green); font-weight: 500; }
+.languages label:has(:focus-visible) { outline: 3px solid var(--green); outline-offset: 2px; }
+.languages .short { display: none; }
+
+/* ---------- Buttons ---------- */
+button { min-height: 44px; padding: 8px 22px; font: inherit; font-weight: 500; color: inherit; border: 1px solid transparent; border-radius: 10px; cursor: pointer; }
+button:disabled { opacity: 0.5; cursor: default; }
+.main-button { color: var(--light); background: var(--green); }
+.main-button:hover:enabled { background: #223a25; }
+.second-button { background: none; border-color: var(--green); }
+.second-button:hover { background: #2f4b3114; }
+.quiet { padding: 8px 10px; background: none; text-decoration: underline; text-underline-offset: 4px; white-space: nowrap; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; }
+
+/* ---------- Which part is visible on which screen ---------- */
+main { max-width: 1160px; margin: 0 auto; }
+[data-view="start"] :is(#conversation, .trip, .recap),
+[data-view="chat"] :is(.hero, .examples, .recap),
+[data-view="recap"] :is(.talk, .trip, #another),
+[data-view="confirmed"] :is(.talk, .trip, #confirm) { display: none; }
+
+/* ---------- First screen ---------- */
+[data-view="start"] .talk { max-width: 640px; padding-top: clamp(0px, 5vh - 32px, 48px); }
+.hero h1 { font-size: clamp(34px, 6vw, 54px); line-height: 1.12; }
+.hero p { max-width: 52ch; margin: 12px 0 20px; font-size: 18px; }
+.examples { margin-top: 16px; padding: 14px 16px 16px; background: var(--light); border: 1px solid var(--line); border-radius: 18px; }
+.examples p { margin-bottom: 8px; font-weight: 500; }
+#examples { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+#examples button {
+  display: flex; flex-direction: column; padding: 10px 14px 12px; text-align: start; font-size: 15px; font-weight: 400;
+  line-height: 1.45; background: var(--sky); border-color: var(--clay); transition: background 0.2s, border-color 0.2s;
+}
+#examples button:hover { background: #fbe9dc; border-color: var(--green); }
+#examples strong { font: 600 21px/1.4 "El Messiri", Georgia, serif; }
+
+/* ---------- Conversation ---------- */
+.bubble { width: fit-content; max-width: 85%; margin-bottom: 14px; padding: 12px 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bubble.customer { margin-inline-start: auto; color: var(--light); background: var(--green); border-radius: 18px 18px 4px 18px; }
+.bubble.app { background: var(--light); border-radius: 18px 18px 18px 4px; }
+[dir="rtl"] .bubble.customer { border-radius: 18px 18px 18px 4px; }
+[dir="rtl"] .bubble.app { border-radius: 18px 18px 4px 18px; }
+/* A bubble's own text can run the other way, so its side follows the page instead. */
+[dir="ltr"] .bubble.customer { margin-left: auto; margin-right: 0; }
+[dir="rtl"] .bubble.customer { margin-right: auto; margin-left: 0; }
+
+.waiting i { display: inline-block; width: 6px; height: 6px; margin-inline-start: 5px; border-radius: 50%; background: var(--clay-dark); animation: wait 1.2s infinite; }
+.waiting i:nth-child(2) { animation-delay: 0.15s; }
+.waiting i:nth-child(3) { animation-delay: 0.3s; }
+
+form { padding: 16px; background: var(--light); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 10px 30px #2f4b3124; }
+label { display: block; margin-bottom: 6px; font-weight: 500; }
+textarea {
+  display: block; width: 100%; max-height: 40dvh; padding: 10px 12px; font: inherit; color: inherit;
+  background: white; border: 1px solid var(--green-soft); border-radius: 10px;
+  resize: none; field-sizing: content; min-height: 76px;
+}
+form .actions { margin-top: 12px; }
+#counter { margin-inline-end: auto; font-size: 15px; }
+#counter.too-long, #error { color: var(--error); }
+#error:not(:empty) { margin-top: 10px; }
+
+#speak { display: inline-flex; align-items: center; gap: 8px; }
+#notice:not(:empty) { margin-top: 10px; padding: 8px 12px; background: var(--sky); border-radius: 10px; }
+
+/* ---------- Speaking ---------- */
+#voice-status { font-weight: 500; }
+/* Each bar is one tenth of a second of the customer's voice. */
+#voice-bars { display: flex; align-items: center; justify-content: center; gap: 4px; height: 76px; margin-top: 6px; }
+#voice-bars i { width: 5px; height: 60px; border-radius: 3px; background: var(--clay-dark); transform: scaleY(0.1); }
+#voice-privacy { margin-top: 10px; font-size: 0.875rem; }
+#voice-clock { margin-inline-end: auto; font-variant-numeric: tabular-nums; }
+/* Nothing to show or to finish before and after the recording itself. */
+#voice:not([data-phase="recording"]) :is(#voice-bars, #voice-clock, #voice-done) { display: none; }
+
+/* ---------- The trip so far ---------- */
+.trip { padding: 20px 22px; background: var(--light); border: 1px solid var(--line); border-radius: 18px; }
+.trip h2 { font-size: 24px; }
+#progress { margin: 14px 0 4px; }
+dt { font-size: 15px; color: var(--green-soft); }
+dd { overflow-wrap: anywhere; }
+[dir="ltr"] dd { text-align: left; }
+[dir="rtl"] dd { text-align: right; }
+.trip #trip-facts > div { padding: 10px 0; border-top: 1px solid var(--line); }
+.trip #trip-facts dd { font-weight: 500; }
+dl dd.needed { font-weight: 300; font-style: normal; color: var(--clay-dark); }
+
+.route svg { display: block; width: 100%; overflow: visible; }
+.route path { fill: none; stroke-width: 2.5; stroke-linecap: round; }
+.route .path { stroke: var(--clay); stroke-dasharray: 0.1 7; }
+.route .flown { stroke: var(--clay); stroke-dasharray: 1; stroke-dashoffset: 1; }
+.route circle { fill: var(--clay); }
+.route .plane { fill: var(--green); }
+.route dl { display: flex; justify-content: space-between; gap: 24px; margin-top: 6px; }
+.route dl > div { min-width: 0; }
+.route dl > div:last-child, .route dl > div:last-child dd { text-align: end; }
+.route dd { font-size: 22px; }
+.route dd.needed { font: 300 16px/1.6 "Readex Pro", system-ui, sans-serif; }
+
+/* ---------- Recap ---------- */
+.recap { max-width: 760px; margin: 0 auto; padding-top: 12px; }
+#recap-intro { margin: 8px 0 20px; }
+.sheet { overflow: hidden; background: var(--light); border-radius: 22px; box-shadow: 0 24px 60px #2f4b3138; }
+.sheet .route { padding: clamp(28px, 6vw, 48px) clamp(22px, 6vw, 48px) 28px; color: var(--light); background: var(--green); }
+.sheet .route .plane { fill: var(--light); }
+.sheet .route svg { max-width: 420px; margin: 0 auto; }
+.sheet .route dt { color: #e9cfc2; }
+.sheet .route dd { font-size: clamp(28px, 6vw, 46px); }
+#recap-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 32px; padding: clamp(22px, 5vw, 36px) clamp(22px, 6vw, 48px); }
+#recap-facts dd { font-size: 19px; font-weight: 500; }
+#recap-facts .travellers dd + dd { font-size: 17px; font-weight: 300; }
+#recap-facts .wishes { grid-column: 1 / -1; }
+#recap-facts .wishes dd { font-weight: 300; }
+.recap > .actions { justify-content: flex-start; margin-top: 20px; padding: 14px; background: var(--light); border-radius: 18px; }
+
+/* ---------- Larger screens: the conversation beside the trip ---------- */
+@media (min-width: 900px) {
+  [data-view="chat"] main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 40px; align-items: start; }
+  [data-view="chat"] .talk { display: flex; flex-direction: column; min-height: calc(100dvh - 160px); }
+  [data-view="chat"] #conversation { flex: 1; }
+  /* On a phone this would hide the conversation, above all with the keyboard open. */
+  [data-view="chat"] form { position: sticky; bottom: 12px; }
+  .trip { position: sticky; top: 20px; }
+}
+
+/* On a wide recap the plane flies between the two names, not above them. */
+@media (min-width: 700px) {
+  .sheet .route { display: grid; grid-template-columns: fit-content(36%) 1fr fit-content(36%); gap: 28px; align-items: end; }
+  .sheet .route dl { display: contents; }
+  .sheet .route dl > div:first-child { order: -1; }
+  .sheet .route svg { margin-bottom: 18px; }
+}
+
+/* Phones and small tablets: the trip becomes a strip above the conversation. */
+@media (max-width: 899px) {
+  /* No room beside the headline for the plane. */
+  .scene :is(.trail, .plane) { display: none; }
+  [data-view="chat"] main { display: flex; flex-direction: column; gap: 20px; }
+  .trip { order: -1; padding: 14px 18px; }
+  .trip h2, #trip-facts { display: none; }
+  .trip .route { max-width: 420px; margin: 0 auto; }
+  .trip .route svg { max-width: 260px; margin: 0 auto; }
+  .trip .route dl { margin-top: 0; }
+  #progress { margin: 8px 0 0; font-size: 15px; text-align: center; }
+  .logo { width: 76px; height: 76px; }
+}
+
+@media (max-width: 520px) {
+  [data-view="start"] .logo { width: 104px; height: 104px; }
+  #recap-facts { grid-template-columns: 1fr; gap: 18px; }
+  .recap > .actions button { width: 100%; }
+  /* Too narrow for one row: "Start over" goes under the languages. */
+  header { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; }
+  .logo { grid-row: span 2; }
+  .languages { grid-column: 2; grid-row: 1; }
+  #restart { grid-column: 2; grid-row: 2; justify-self: end; }
+  /* The tower would stand behind the text. */
+  .village { display: none; }
+  .languages { padding: 3px; gap: 2px; align-self: center; }
+  .languages label { padding: 0 8px; }
+  .languages .full { display: none; }
+  .languages .short { display: block; }
+  #examples { grid-template-columns: 1fr; }
+}
+
+/* ---------- Movement, only for people who accept it ---------- */
+@keyframes wait { 50% { transform: translateY(-5px); } }
+@keyframes arrive { from { opacity: 0; transform: translateY(10px); } }
+@keyframes rise { from { transform: translateY(170px); } }
+@keyframes draw { from { stroke-dashoffset: 1; } }
+@keyframes fly-in { from { opacity: 0; transform: translate(-60px, 6px); } }
+@keyframes unfold { from { clip-path: inset(0 0 100% 0 round 22px); } to { clip-path: inset(0 0 0 0 round 22px); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .sun { animation: rise 1.8s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .trail { animation: draw 2.2s ease-out; }
+  .scene .plane { animation: fly-in 2.2s ease-out; }
+  .bubble:last-child { animation: arrive 0.35s ease-out; }
+  [data-view="recap"] .sheet { animation: unfold 0.9s cubic-bezier(0.2, 0.7, 0.2, 1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .waiting i { animation: none; }
+}
