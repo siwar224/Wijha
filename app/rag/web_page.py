@@ -1,4 +1,4 @@
-"""Keep the useful text of a web page: no menu, no footer, no code."""
+"""Keep the useful text of a web page: no menu, footer, code or share button."""
 
 import re
 from html.parser import HTMLParser
@@ -13,6 +13,17 @@ BLOCKS = HEADINGS | {"p", "div", "section", "article", "main", "header", "ul", "
                      "br", "hr", "dl", "dt", "dd", "blockquote", "caption"}  # fmt: skip
 # Browsers refuse larger values too. Without a limit, one wrong number fills the memory.
 MAX_MERGED = 1000
+
+# "Share on Facebook", "Partager sur WhatsApp", "Condividi su X", or "Share" alone.
+SHARE_BUTTON = (
+    r"(?:share|partager|condividi)"
+    r"(?: (?:this page|cette page|questa pagina))?"
+    r"(?: (?:on|via|by|sur|par|su|tramite) "
+    r"(?:facebook|twitter|x|whatsapp|linkedin|telegram|messenger|instagram|pinterest"
+    r"|e-?mail|social media|social networks|les réseaux sociaux|i social|social network))?"
+)
+# One or more buttons and nothing else, so that a real sentence is never removed.
+SHARE_LINE = re.compile(rf"(?:- )?{SHARE_BUTTON}(?: {SHARE_BUTTON})*", re.IGNORECASE)
 
 
 class OpenTable:
@@ -145,7 +156,8 @@ def html_to_text(html: str) -> str:
     reader = PageReader()
     reader.feed(html)
     reader.close()
-    return "\n".join(reader.main_lines or reader.lines)
+    lines = reader.main_lines or reader.lines
+    return "\n".join(line for line in lines if not SHARE_LINE.fullmatch(line))
 
 
 def decode_html(content: bytes) -> str:

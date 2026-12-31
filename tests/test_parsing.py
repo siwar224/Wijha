@@ -149,6 +149,31 @@ def test_web_page_without_main_is_still_read(tmp_path):
     assert web_text(tmp_path, "<nav>Menu</nav><div>Rules</div>") == "Rules"
 
 
+@pytest.mark.parametrize(
+    "buttons",
+    [
+        "Partager sur Facebook Partager sur Twitter Partager sur WhatsApp",
+        "Partager Partager sur les réseaux sociaux",
+        "Share on LinkedIn Share via email",
+        "Condividi su Facebook",
+    ],
+)
+def test_share_buttons_are_removed(tmp_path, buttons):
+    assert web_text(tmp_path, f"<main><div>{buttons}</div><p>Fees</p></main>") == "Fees"
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "Share on Facebook only what is public.",
+        "Partager sur Facebook votre numéro de passeport est dangereux.",
+        "Shared room: 40 EUR",
+    ],
+)
+def test_sentences_about_sharing_are_kept(tmp_path, sentence):
+    assert web_text(tmp_path, f"<p>{sentence}</p>") == sentence
+
+
 def test_table_keeps_each_amount_with_its_row_and_column(tmp_path):
     text = web_text(
         tmp_path,
