@@ -4,7 +4,7 @@ import zipfile
 
 import pytest
 
-from app.rag.cleaning import clean_text
+from app.rag.cleaning import clean_text, join_cut_lines
 from app.rag.loaders import DocumentError, load_document
 from scripts.parse_documents import parse_all
 
@@ -65,6 +65,39 @@ def test_cleaning_changes_the_form_and_not_the_words():
     raw = "  Visa\u00a0fee:   90 € \r\n\n\n\n of\ufb01cial cafe\u0301 \x00"
 
     assert clean_text(raw) == "Visa fee: 90 €\n\nofficial café"
+
+
+@pytest.mark.parametrize(
+    ("cut", "joined"),
+    [
+        # A title, then a sentence cut in two, then a new sentence.
+        (
+            "VISA\nThe embassy asks each traveller for a passport and\na photo.\nIt is free.",
+            "VISA\nThe embassy asks each traveller for a passport and a photo.\nIt is free.",
+        ),
+        # Each point of a list keeps its own line, even without punctuation.
+        (
+            "1) a passport that is valid for the whole\nstay\n2) a photo\na) in colour",
+            "1) a passport that is valid for the whole stay\n2) a photo\na) in colour",
+        ),
+        # A link and a word cut after a hyphen are joined without a space.
+        (
+            "une photo (https://example.org/Annex_A-\nPhoto_Guide.pdf) et un aller-\nretour",
+            "une photo (https://example.org/Annex_A-Photo_Guide.pdf) et un aller-retour",
+        ),
+        # Paragraphs stay separate.
+        ("First paragraph\n\nSecond paragraph", "First paragraph\n\nSecond paragraph"),
+        ("", ""),
+    ],
+)
+def test_cut_lines_are_joined(cut, joined):
+    assert join_cut_lines(cut) == joined
+
+
+def test_pdf_sentences_are_joined(tmp_path):
+    path = make_pdf(tmp_path / "visa.pdf", "A passport valid for three\nmonths")
+
+    assert load_document(path)[0].text == "A passport valid for three months"
 
 
 def test_pdf_keeps_page_numbers_and_order(tmp_path):

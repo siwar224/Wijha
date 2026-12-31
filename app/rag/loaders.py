@@ -13,7 +13,7 @@ from xml.etree.ElementTree import ParseError
 from pypdf import PdfReader
 from pypdf.errors import DependencyError, PyPdfError
 
-from app.rag.cleaning import clean_text
+from app.rag.cleaning import clean_text, join_cut_lines
 from app.rag.schemas import Page
 from app.rag.web_page import decode_html, html_to_text
 from app.rag.word import word_to_text
@@ -37,7 +37,7 @@ def load_pdf(path: Path) -> list[Page]:
         reader = PdfReader(path)
         if reader.is_encrypted and not reader.decrypt(""):
             raise DocumentError(f"{path.name}: the PDF is protected by a password")
-        texts = [clean_text(page.extract_text()) for page in reader.pages]
+        texts = [join_cut_lines(clean_text(page.extract_text())) for page in reader.pages]
     except DependencyError as error:
         raise DocumentError(f"{path.name}: the PDF is encrypted, save a copy first") from error
     except PyPdfError as error:
