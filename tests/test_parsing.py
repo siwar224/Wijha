@@ -1,0 +1,224 @@
+"""The documents here are invented and built by the tests, so no real file is needed."""
+
+import zipfile
+
+import pytest
+
+from app.rag.cleaning import clean_text
+from app.rag.loaders import DocumentError, load_document
+from scripts.parse_documents import parse_all
+
+
+def make_pdf(path, *pages):
+    """Write a small PDF by hand. An empty string gives a page without text."""
+    count = len(pages)
+    kids = " ".join(f"{4 + 2 * index} 0 R" for index in range(count))
+    objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        f"<< /Type /Pages /Kids [{kids}] /Count {count} >>",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    ]
+    for index, text in enumerate(pages):
+        lines = " T* ".join(f"({line}) Tj" for line in text.splitlines())
+        stream = f"BT /F1 12 Tf 14 TL 50 700 Td {lines} ET" if text else ""
+        objects += [
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "
+            f"/Resources << /Font << /F1 3 0 R >> >> /Contents {5 + 2 * index} 0 R >>",
+            f"<< /Length {len(stream)} >>\nstream\n{stream}\nendstream",
+        ]
+
+    content, offsets = b"%PDF-1.4\n", []
+    for number, body in enumerate(objects, start=1):
+        offsets.append(len(content))
+        content += f"{number} 0 obj\n{body}\nendobj\n".encode("cp1252")
+    table = "".join(f"{offset:010} 00000 n \n" for offset in offsets)
+    content += (
+        f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n{table}"
+        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\n"
+        f"startxref\n{len(content)}\n%%EOF\n"
+    ).encode()
+    path.write_bytes(content)
+    return path
+
+
+def make_word(path, body, styles=""):
+    word = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+    with zipfile.ZipFile(path, "w") as file:
+        file.writestr(
+            "word/document.xml", f"<w:document {word}><w:body>{body}</w:body></w:document>"
+        )
+        file.writestr("word/styles.xml", f"<w:styles {word}>{styles}</w:styles>")
+    return path
+
+
+def paragraph(text, properties=""):
+    return f"<w:p><w:pPr>{properties}</w:pPr><w:r><w:t>{text}</w:t></w:r></w:p>"
+
+
+def web_text(tmp_path, html):
+    path = tmp_path / "page.html"
+    path.write_text(html, encoding="utf-8")
+    return load_document(path)[0].text
+
+
+def test_cleaning_changes_the_form_and_not_the_words():
+    raw = "  Visa\u00a0fee:   90 € \r\n\n\n\n of\ufb01cial cafe\u0301 \x00"
+
+    assert clean_text(raw) == "Visa fee: 90 €\n\nofficial café"
+
+
+def test_pdf_keeps_page_numbers_and_order(tmp_path):
+    path = make_pdf(tmp_path / "visa.PDF", "1. Passport\n2. Photo", "3. Réservation")
+
+    pages = load_document(path)
+
+    assert [(page.source, page.number) for page in pages] == [("visa.PDF", 1), ("visa.PDF", 2)]
+    assert pages[0].text == "1. Passport\n2. Photo"
+    assert pages[1].text == "3. Réservation"
+
+
+def test_pdf_with_empty_pages_is_refused_with_their_numbers(tmp_path):
+    path = make_pdf(tmp_path / "scan.pdf", "Text", "", "Text", "")
+
+    with pytest.raises(DocumentError, match="scan.pdf: no text on page 2, 4"):
+        load_document(path)
+
+
+@pytest.mark.parametrize("name", ["broken.pdf", "broken.docx", "empty.html", "notes.odt"])
+def test_unreadable_files_give_a_clear_error(tmp_path, name):
+    path = tmp_path / name
+    path.write_bytes(b"" if name == "empty.html" else b"not a real document")
+
+    with pytest.raises(DocumentError, match=name):
+        load_document(path)
+
+
+def test_missing_file_gives_a_clear_error(tmp_path):
+    with pytest.raises(DocumentError, match="does not exist"):
+        load_document(tmp_path / "visa.pdf")
+
+
+def test_web_page_keeps_only_the_useful_text(tmp_path):
+    text = web_text(
+        tmp_path,
+        """<html><head><title>Embassy</title><style>p {}</style></head><body>
+        <nav><ul><li>Home</li></ul></nav><p>Cookies</p>
+        <main><h2>Visa fees</h2><script>track()</script>
+        <p>The fee is <b>90</b>&nbsp;&euro;,<br>paid in dinars.</p>
+        <ul><li>Adults</li><li>Children</li></ul></main>
+        <footer>Contact</footer></body></html>""",
+    )
+
+    assert text == "## Visa fees\nThe fee is 90 €,\npaid in dinars.\n- Adults\n- Children"
+
+
+def test_web_page_without_main_is_still_read(tmp_path):
+    assert web_text(tmp_path, "<nav>Menu</nav><div>Rules</div>") == "Rules"
+
+
+def test_table_keeps_each_amount_with_its_row_and_column(tmp_path):
+    text = web_text(
+        tmp_path,
+        """<table>
+        <tr><th rowspan="2">Stay<th colspan="2">Amount
+        <tr><th>One person<th>Two people
+        <tr><td>1 to 5 days<td><p>100</p><p>EUR</p><td>80 EUR
+        <tr><td>6 days<td><td>70 EUR
+        </table>""",
+    )
+
+    assert text.splitlines() == [
+        "Stay | Amount | Amount",
+        "Stay | One person | Two people",
+        "1 to 5 days | 100 EUR | 80 EUR",
+        "6 days | | 70 EUR",
+    ]
+
+
+def test_table_inside_a_layout_table_keeps_the_reading_order(tmp_path):
+    text = web_text(
+        tmp_path,
+        "<table><tr><td>Before<table><tr><td>A</td><td>1</td></tr></table>After</td></tr></table>",
+    )
+
+    assert text.splitlines() == ["Before", "A | 1", "After"]
+
+
+@pytest.mark.parametrize(
+    ("head", "encoding"),
+    [("", "utf-8"), ("", "cp1252"), ('<meta charset="windows-1256">', "windows-1256")],
+)
+def test_web_page_encodings(tmp_path, head, encoding):
+    words = "تأشيرة" if encoding == "windows-1256" else "Durée du séjour"
+    path = tmp_path / "page.htm"
+    path.write_bytes(f"{head}<p>{words}</p>".encode(encoding))
+
+    assert load_document(path)[0].text == words
+
+
+def test_word_keeps_titles_lists_and_tables(tmp_path):
+    def cell(text, properties=""):
+        return f"<w:tc><w:tcPr>{properties}</w:tcPr>{paragraph(text)}</w:tc>"
+
+    path = make_word(
+        tmp_path / "agency.docx",
+        paragraph("Annulation", '<w:pStyle w:val="Titre1"/>')
+        + paragraph("Par écrit", "<w:numPr/>")
+        + "<w:p><w:r><w:t>Frais</w:t></w:r><w:del><w:r><w:delText>old</w:delText></w:r></w:del>"
+        "<w:r><w:tab/><w:t>fixes</w:t></w:r></w:p>"
+        + "<w:tbl><w:tr>"
+        + cell("30 jours", '<w:vMerge w:val="restart"/>')
+        + cell("10 %")
+        + "</w:tr><w:tr>"
+        + cell("", "<w:vMerge/>")
+        + cell("20 %")
+        + "</w:tr></w:tbl>",
+        '<w:style w:styleId="Titre1"><w:name w:val="heading 1"/></w:style>',
+    )
+
+    page = load_document(path)[0]
+
+    assert page.number is None
+    assert page.text.splitlines() == [
+        "# Annulation",
+        "- Par écrit",
+        "Frais fixes",
+        "30 jours | 10 %",
+        "30 jours | 20 %",
+    ]
+
+
+def test_word_table_inside_a_cell_is_read_once(tmp_path):
+    inner = f"<w:tbl><w:tr><w:tc>{paragraph('inner')}</w:tc></w:tr></w:tbl>"
+    table = f"<w:tbl><w:tr><w:tc>{paragraph('outer')}{inner}</w:tc></w:tr></w:tbl>"
+
+    assert load_document(make_word(tmp_path / "a.docx", table))[0].text == "outer inner"
+
+
+def test_script_saves_the_text_and_continues_after_a_failure(tmp_path, capsys):
+    documents, parsed = tmp_path / "documents", tmp_path / "parsed"
+    (documents / "italy" / "fees_files").mkdir(parents=True)
+    make_pdf(documents / "italy" / "a-scan.pdf", "")
+    make_pdf(documents / "italy" / "visa.pdf", "Passport", "Photo")
+    (documents / "italy" / "notes.txt").write_text("hello")
+    (documents / "italy" / "fees_files" / "advert.html").write_text("<p>Advert</p>")
+    # Left by an earlier run: it must not survive the failure.
+    (parsed / "italy").mkdir(parents=True)
+    (parsed / "italy" / "a-scan.pdf.txt").write_text("old")
+
+    failed = parse_all(documents, documents, parsed)
+
+    assert failed == 1
+    assert [file.name for file in parsed.rglob("*.txt")] == ["visa.pdf.txt"]
+    text = (parsed / "italy" / "visa.pdf.txt").read_text(encoding="utf-8")
+    assert "visa.pdf, page 1 =====\n\nPassport" in text
+    assert "visa.pdf, page 2 =====\n\nPhoto" in text
+    output = capsys.readouterr().out
+    assert "FAILED   a-scan.pdf" in output
+    assert "SKIPPED  notes.txt" in output
+    assert "advert" not in output
+
+
+def test_script_explains_when_there_is_no_document(tmp_path, capsys):
+    assert parse_all(tmp_path / "documents") == 1
+    assert "No document found" in capsys.readouterr().out
