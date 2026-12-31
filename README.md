@@ -154,6 +154,8 @@ If Wijha runs in Docker Desktop and the model runs on the same computer, also se
 | `GROQ_WHISPER_MODEL` | `whisper-large-v3` | Model that turns voice messages into text |
 | `LOCAL_BASE_URL` | `http://127.0.0.1:8080/v1` | Address of the local model server |
 | `LOCAL_MODEL` | `qwen2.5-1.5b` | Name of the local model |
+| `CLOUDFLARE_ACCOUNT_ID` | none | Needed to turn documents into vectors (not used by the app yet) |
+| `CLOUDFLARE_API_TOKEN` | none | Key for the same service, Cloudflare Workers AI |
 | `DUFFEL_TOKEN` | none | Required for the flight search. Must start with `duffel_test_` |
 | `LLM_TIMEOUT_SECONDS` | `20` | How long to wait for a model |
 

@@ -30,6 +30,11 @@ class Settings(BaseSettings):
     local_base_url: str = "http://127.0.0.1:8080/v1"
     local_model: str = "qwen2.5-1.5b"
 
+    # Turns texts into vectors for the document search. Optional: the rest works without it.
+    cloudflare_account_id: str | None = None
+    cloudflare_api_token: SecretStr | None = None
+    cloudflare_base_url: str = "https://api.cloudflare.com/client/v4"
+
     # Finds flights. Optional: everything else works without it.
     duffel_token: SecretStr | None = None
 
