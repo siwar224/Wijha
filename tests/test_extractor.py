@@ -2,7 +2,6 @@ from datetime import date
 
 import pytest
 
-from app.extractor import InvalidOutput, extract_brief
 from app.llm.base import (
     LLMRateLimited,
     LLMRejected,
@@ -10,7 +9,8 @@ from app.llm.base import (
     LLMTimeout,
     LLMUnavailable,
 )
-from app.schemas import Message
+from app.trips.extractor import InvalidOutput, extract_brief
+from app.trips.schemas import Message
 
 VALID = '{"language": "en", "destination": "Rome"}'
 INVALID = '{"language": "en", "adults": 0}'

@@ -44,12 +44,12 @@ The language model has one job: turning free text into fields. Everything that c
 
 | Step | Done by | File |
 | --- | --- | --- |
-| Read the messages and fill in the fields | Language model | `app/prompts/extract_v1.txt` |
-| Check types, limits and dates | Pydantic | `app/schemas.py` |
-| Retry after a failure | Python | `app/llm/retries.py`, `app/extractor.py` |
-| List the missing details | Python | `app/completeness.py` |
-| Write the next question | Fixed sentences | `app/questions.py` |
-| Search for flights and choose the offers | Duffel and Python | `app/flights/` |
+| Read the messages and fill in the fields | Language model | `app/trips/prompts/extract_v1.txt` |
+| Check types, limits and dates | Pydantic | `app/trips/schemas.py` |
+| Retry after a failure | Python | `app/llm/retries.py`, `app/trips/extractor.py` |
+| List the missing details | Python | `app/trips/completeness.py` |
+| Write the next question | Fixed sentences | `app/trips/questions.py` |
+| Search for flights and choose the offers | Duffel and Python | `app/trips/flights/` |
 
 As a result, the same brief always leads to the same question, and these steps can be tested without calling a model.
 
@@ -268,19 +268,24 @@ The tests use simulated answers from the models and from Duffel, so they need ne
 
 ```text
 app/
-  main.py            API endpoints and web page
-  extractor.py       Conversation to checked brief
-  speech.py          Voice recording to text
-  schemas.py         Fields of the brief and their rules
-  completeness.py    Which details are missing
-  questions.py       Questions in French, Arabic and English
-  flights/           Flight search with Duffel
-  config.py          Settings from .env
-  llm/               Hosted and local model clients, and retries
-  prompts/           Instructions for the model
-  static/            Web page, written in plain HTML, CSS and JavaScript
-tests/               Automated tests
-Dockerfile           Recipe for the Docker image
+  main.py              Starts the app: joins the endpoints and the web page
+  config.py            Settings from .env
+  llm/                 Hosted and local model clients, and retries
+  static/              Web page, written in plain HTML, CSS and JavaScript
+  trips/               From a customer's message to flight offers
+    api.py             API endpoints
+    extractor.py       Conversation to checked brief
+    speech.py          Voice recording to text
+    schemas.py         Fields of the brief and their rules
+    completeness.py    Which details are missing
+    questions.py       Questions in French, Arabic and English
+    prompts/           Instructions for the model
+    flights/           Flight search with Duffel
+  rag/                 Text from PDF, web and Word documents (not used by the app yet)
+scripts/               Tools run by hand, such as parsing the documents
+evals/                 Labelled messages, and the script that measures accuracy
+tests/                 Automated tests
+Dockerfile             Recipe for the Docker image
 ```
 
 ## Status

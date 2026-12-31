@@ -1,8 +1,8 @@
 import pytest
 
-from app.completeness import find_missing_fields
-from app.questions import QUESTIONS, build_question
-from app.schemas import TripBrief
+from app.trips.completeness import find_missing_fields
+from app.trips.questions import QUESTIONS, build_question
+from app.trips.schemas import TripBrief
 
 LANGUAGES = ["fr", "ar", "en"]
 TOPICS = {

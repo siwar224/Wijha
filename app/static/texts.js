@@ -1,5 +1,5 @@
 // Every sentence of the page, in the three languages.
-// The questions are not here: they come from app/questions.py.
+// The questions are not here: they come from app/trips/questions.py.
 //
 // {n} and {value} are replaced by app.js. Entries with "one", "other"... are plurals:
 // the browser knows which form a number needs, and Arabic has up to six.

@@ -1,8 +1,12 @@
 """What parsing produces: the text of a document, page by page."""
 
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Annotated
 
-from app.schemas import Text
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+# Text that must contain something: "" and "   " are rejected. trips/ has the same
+# line: repeating it keeps the two modules independent.
+Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
 class Page(BaseModel):

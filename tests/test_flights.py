@@ -7,10 +7,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
-from app.flights.duffel import DuffelClient
-from app.flights.schemas import Place
-from app.flights.search import pick_place
-from app.main import app, get_flight_client
+from app.main import app
+from app.trips.api import get_flight_client
+from app.trips.flights.duffel import DuffelClient
+from app.trips.flights.schemas import Place
+from app.trips.flights.search import pick_place
 
 LEAVE = date.today() + timedelta(days=30)
 BRIEF = {
@@ -337,7 +338,7 @@ def test_failures_become_clear_errors(search, caplog, answer, status, calls):
 @pytest.mark.parametrize("token", [None, "duffel_live_not-real"])
 def test_refuses_a_missing_or_live_token(monkeypatch, token):
     settings = Settings(_env_file=None, duffel_token=token)
-    monkeypatch.setattr("app.main.Settings", lambda: settings)
+    monkeypatch.setattr("app.trips.api.Settings", lambda: settings)
     get_flight_client.cache_clear()
 
     response = TestClient(app).post("/flight-searches", json={"brief": BRIEF})

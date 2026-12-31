@@ -1,7 +1,7 @@
 import pytest
 
-from app.completeness import find_missing_fields
-from app.schemas import TripBrief
+from app.trips.completeness import find_missing_fields
+from app.trips.schemas import TripBrief
 
 COMPLETE = {
     "language": "en",

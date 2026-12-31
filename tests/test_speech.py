@@ -5,8 +5,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
-from app.main import MAX_RECORDING_BYTES, app, get_transcriber
-from app.speech import GroqTranscriber
+from app.main import app
+from app.trips.api import MAX_RECORDING_BYTES, get_transcriber
+from app.trips.speech import GroqTranscriber
 
 WEBM = "audio/webm;codecs=opus"
 
@@ -119,7 +120,7 @@ def test_tries_again_after_a_short_failure(send):
 
 
 def test_missing_key_is_explained(monkeypatch):
-    monkeypatch.setattr("app.main.Settings", lambda: Settings(_env_file=None))
+    monkeypatch.setattr("app.trips.api.Settings", lambda: Settings(_env_file=None))
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     get_transcriber.cache_clear()
 
