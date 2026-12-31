@@ -6,10 +6,14 @@ vector database could replace it without changing the rest.
 
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 from app.rag.embeddings import Vector
 from app.rag.schemas import Chunk
+
+
+class IndexNotReady(Exception):
+    """The saved index cannot be used. The message says what to do."""
 
 
 class Entry(BaseModel):
@@ -45,3 +49,23 @@ def save_index(chunks: list[Chunk], vectors: list[Vector], model: str, file: Pat
     new_file = file.with_name(file.name + ".new")
     new_file.write_text(index.model_dump_json(), encoding="utf-8")
     new_file.replace(file)
+
+
+def load_index(file: Path, model: str) -> Index:
+    """Read the saved index. The model is the one that will read the questions."""
+    try:
+        index = Index.model_validate_json(file.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise IndexNotReady("There is no index yet. Run: python -m scripts.build_index") from None
+    except ValidationError:
+        # "from None" also hides the details, which repeat the text of the documents.
+        raise IndexNotReady(
+            "The index cannot be read. Run: python -m scripts.build_index"
+        ) from None
+
+    # Vectors from two models cannot be compared: the scores would mean nothing.
+    if index.model != model:
+        raise IndexNotReady(
+            "The index was made by another model. Run: python -m scripts.build_index"
+        )
+    return index

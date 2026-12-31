@@ -6,12 +6,12 @@ It compares one question with three invented sentences. The sentence that answer
 question should get the highest score. None of your documents are sent.
 """
 
-import math
 import sys
 
 from app.config import Settings
 from app.llm.base import LLMError, LLMRateLimited, LLMRejected
-from app.rag.embeddings import CloudflareEmbedder, Vector
+from app.rag.embeddings import CloudflareEmbedder
+from app.rag.search import similarity
 
 QUESTION = "Combien de bagages puis-je prendre ?"
 SENTENCES = [
@@ -19,12 +19,6 @@ SENTENCES = [
     "The visa application costs 90 euros.",
     "يمكنك إلغاء الرحلة قبل 24 ساعة.",
 ]
-
-
-def similarity(a: Vector, b: Vector) -> float:
-    """Cosine similarity: close to 1 for the same meaning, lower for other subjects."""
-    dot = sum(x * y for x, y in zip(a, b, strict=True))
-    return dot / (math.hypot(*a) * math.hypot(*b))
 
 
 def explain(error: LLMError) -> str:

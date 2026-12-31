@@ -283,8 +283,8 @@ app/
     questions.py       Questions in French, Arabic and English
     prompts/           Instructions for the model
     flights/           Flight search with Duffel
-  rag/                 Text from PDF, web and Word documents (not used by the app yet)
-scripts/               Tools run by hand, such as parsing the documents
+  rag/                 Document search: parsing, chunks, vectors, search (not used by the app yet)
+scripts/               Tools run by hand, such as the page that tests the document search
 evals/                 Labelled messages, and the script that measures accuracy
 tests/                 Automated tests
 Dockerfile             Recipe for the Docker image
