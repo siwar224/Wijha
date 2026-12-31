@@ -1,4 +1,4 @@
-"""What parsing produces: the text of a document, page by page."""
+"""What each step of the RAG produces: pages after parsing, then chunks after chunking."""
 
 from typing import Annotated, Literal
 
@@ -51,3 +51,24 @@ class Page(BaseModel):
     text: Text
     # The pictures of this page. The text ends with one line for each of them.
     examples: list[Example] = Field(default_factory=list)
+
+
+class Chunk(BaseModel):
+    """A piece of a document, small enough to search and complete enough to understand."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source: Text
+    # 1, 2, 3... in the order of the document.
+    number: int = Field(ge=1)
+    # "Title > Subtitle". Empty when the document has no title.
+    title: str
+    # What will be searched. It starts with the title, so that it makes sense alone.
+    text: Text
+    # Both None for web pages and Word files. The same number if it is all on one page.
+    first_page: int | None = Field(default=None, ge=1)
+    last_page: int | None = Field(default=None, ge=1)
+    # None when the words are not enough to know.
+    language: Literal["fr", "en", "ar"] | None = None
+    # File names of the pictures the text refers to.
+    images: list[str] = Field(default_factory=list)

@@ -18,3 +18,4 @@ evals/last_run.json
 # Original documents (some are protected by copyright) and the text taken from them
 /documents/
 /parsed/
+/chunks/
