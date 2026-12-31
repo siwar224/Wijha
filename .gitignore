@@ -11,3 +11,6 @@ __pycache__/
 # Created by pip install -e .
 *.egg-info/
 .history
+
+# Answers kept so that an interrupted evaluation can continue
+evals/last_run.json

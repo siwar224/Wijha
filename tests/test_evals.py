@@ -12,6 +12,7 @@ from evals.run import (
     SCORED_FIELDS,
     Example,
     PacedClient,
+    SavedRun,
     build_report,
     compare,
     evaluate,
@@ -131,6 +132,46 @@ def test_a_failed_call_stops_the_run_and_is_shown():
 
     assert len(results) == 1
     assert "Incomplete run: 1 of 2" in build_report("fake", results, 2, stopped)
+
+
+def test_a_rate_limit_says_how_long_to_wait():
+    _, stopped = run(FakeClient(LLMRateLimited(3000)), example())
+
+    assert "wait 50 min" in stopped
+
+
+def test_resume_asks_only_for_the_missing_answers(tmp_path):
+    path = tmp_path / "last_run.json"
+    first, second = EXAMPLES[:2]
+    good = [e.expected.model_dump_json() for e in (first, second)]
+    stopping = PacedClient(FakeClient(good[0], LLMRateLimited(3600)))
+    _, stopped = evaluate(stopping, [first, second], saved=SavedRun("fake", path))
+    assert stopped
+
+    # Only one answer is prepared: a second request would fail.
+    client = PacedClient(FakeClient(good[1]))
+    saved = SavedRun("fake", path, resume=True)
+    results, stopped = evaluate(client, [first, second], saved=saved)
+
+    assert stopped is None
+    assert [r.mistakes for r in results] == [[], []]
+    # The time and tokens of the first run still count.
+    assert [r.seconds for r in results] == [2, 2]
+
+
+def test_answers_are_not_reused_when_something_changed(tmp_path, monkeypatch):
+    path = tmp_path / "last_run.json"
+    labelled = EXAMPLES[0]
+    SavedRun("fake", path).add(labelled, labelled.expected, [])
+
+    assert SavedRun("fake", path, resume=True).find(labelled)
+    assert not SavedRun("fake", path).find(labelled)
+    assert not SavedRun("other model", path, resume=True).find(labelled)
+
+    new_prompt = tmp_path / "prompt.txt"
+    new_prompt.write_text("new rules", encoding="utf-8")
+    monkeypatch.setattr("app.extractor.PROMPT_FILE", new_prompt)
+    assert not SavedRun("fake", path, resume=True).find(labelled)
 
 
 def test_numbers_in_the_report():
