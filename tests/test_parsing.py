@@ -10,20 +10,43 @@ from scripts.parse_documents import parse_all
 
 
 def make_pdf(path, *pages):
-    """Write a small PDF by hand. An empty string gives a page without text."""
-    count = len(pages)
-    kids = " ".join(f"{4 + 2 * index} 0 R" for index in range(count))
+    """A PDF with text only. An empty string gives a page without text."""
+    streams = []
+    for text in pages:
+        lines = " T* ".join(f"({line}) Tj" for line in text.splitlines())
+        streams.append(f"BT /F1 12 Tf 14 TL 50 700 Td {lines} ET" if text else "")
+    return write_pdf(path, *streams)
+
+
+def put_text(text, x, y, font="F1"):
+    return f"BT /{font} 10 Tf {x} {y} Td ({text}) Tj ET\n"
+
+
+def put_mark(mark, x, y):
+    """In the font ZapfDingbats, "4" is drawn as a tick and "8" as a cross."""
+    return put_text({"tick": "4", "cross": "8"}[mark], x, y, "F2")
+
+
+def put_picture(x, y, width=100, height=120):
+    """A grey rectangle, stored as a picture of one pixel."""
+    pixel = "BI /W 1 /H 1 /BPC 8 /CS /G ID z EI"
+    return f"q {width} 0 0 {height} {x} {y} cm\n{pixel}\nQ\n"
+
+
+def write_pdf(path, *streams):
+    """Write a small PDF by hand, from the drawing commands of each page."""
+    count = len(streams)
+    kids = " ".join(f"{5 + 2 * index} 0 R" for index in range(count))
     objects = [
         "<< /Type /Catalog /Pages 2 0 R >>",
         f"<< /Type /Pages /Kids [{kids}] /Count {count} >>",
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /ZapfDingbats >>",
     ]
-    for index, text in enumerate(pages):
-        lines = " T* ".join(f"({line}) Tj" for line in text.splitlines())
-        stream = f"BT /F1 12 Tf 14 TL 50 700 Td {lines} ET" if text else ""
+    for index, stream in enumerate(streams):
         objects += [
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "
-            f"/Resources << /Font << /F1 3 0 R >> >> /Contents {5 + 2 * index} 0 R >>",
+            f"/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {6 + 2 * index} 0 R >>",
             f"<< /Length {len(stream)} >>\nstream\n{stream}\nendstream",
         ]
 
@@ -94,6 +117,24 @@ def test_cut_lines_are_joined(cut, joined):
     assert join_cut_lines(cut) == joined
 
 
+def test_pdf_words_and_links_cut_after_a_hyphen_are_joined(tmp_path):
+    text = "une photo \\(https://example.org/Annex_A-\nPhoto_Guide.pdf\\)"
+    text += " et un billet aller-\nretour"
+
+    assert load_document(make_pdf(tmp_path / "a.pdf", text))[0].text == (
+        "une photo (https://example.org/Annex_A-Photo_Guide.pdf) et un billet aller-retour"
+    )
+
+
+def test_pdf_keeps_paragraphs(tmp_path):
+    lines = [("Title", 700), ("One sentence that is", 670), ("cut", 656), ("Next part", 630)]
+    drawing = "".join(put_text(text, 50, y) for text, y in lines)
+
+    text = load_document(write_pdf(tmp_path / "a.pdf", drawing))[0].text
+
+    assert text == "Title\n\nOne sentence that is cut\n\nNext part"
+
+
 def test_pdf_sentences_are_joined(tmp_path):
     path = make_pdf(tmp_path / "visa.pdf", "A passport valid for three\nmonths")
 
@@ -129,6 +170,86 @@ def test_unreadable_files_give_a_clear_error(tmp_path, name):
 def test_missing_file_gives_a_clear_error(tmp_path):
     with pytest.raises(DocumentError, match="does not exist"):
         load_document(tmp_path / "visa.pdf")
+
+
+def captions(path):
+    return [example.caption for page in load_document(path) for example in page.examples]
+
+
+def test_each_picture_has_its_own_caption_verdict_and_reference(tmp_path):
+    path = write_pdf(
+        tmp_path / "photos.pdf",
+        "".join(put_picture(x, 600) for x in (50, 200, 350))
+        # Side by side and written together, as in many real files.
+        + put_text("too close", 50, 588)
+        + put_text("too far away", 200, 588)
+        + put_mark("cross", 135, 605)
+        + put_mark("cross", 285, 605)
+        + put_mark("tick", 435, 605)
+        + put_picture(50, 450)
+        + put_text("mouth open and", 50, 438)
+        + put_text("eyes closed", 50, 426)
+        + put_text("The face must not be too close.", 50, 300),
+    )
+
+    page = load_document(path)[0]
+
+    assert page.text.splitlines() == [
+        "The face must not be too close.",
+        "",
+        "Not correct: too close [image: page-01-example-1.jpg]",
+        "Not correct: too far away [image: page-01-example-2.jpg]",
+        "Correct [image: page-01-example-3.jpg]",
+        "mouth open and eyes closed [image: page-01-example-4.jpg]",
+    ]
+    assert [example.file_name for example in page.examples] == [
+        f"page-01-example-{number}.jpg" for number in (1, 2, 3, 4)
+    ]
+    assert all(example.image.startswith(b"\xff\xd8") for example in page.examples)
+
+
+def test_tick_and_cross_on_the_same_picture_give_no_verdict(tmp_path):
+    drawing = put_picture(50, 600) + put_mark("tick", 60, 610) + put_mark("cross", 120, 610)
+
+    assert load_document(write_pdf(tmp_path / "a.pdf", drawing))[0].examples[0].verdict is None
+
+
+def test_captions_above_pictures(tmp_path):
+    drawing = "".join(
+        put_text(text, 50, y + 125) + put_picture(50, y)
+        for text, y in (("first", 600), ("second", 450), ("third", 300))
+    )
+
+    assert captions(write_pdf(tmp_path / "a.pdf", drawing)) == ["first", "second", "third"]
+
+
+def test_caption_beside_the_picture(tmp_path):
+    drawing = put_picture(50, 600) + put_text("looking away", 160, 660)
+
+    assert captions(write_pdf(tmp_path / "a.pdf", drawing)) == ["looking away"]
+
+
+def test_paragraph_is_not_a_caption_and_the_picture_is_still_referenced(tmp_path):
+    sentence = "This long sentence runs across the page and does not describe the photo above it"
+    drawing = put_picture(50, 600) + put_text(sentence, 50, 588)
+
+    page = load_document(write_pdf(tmp_path / "a.pdf", drawing))[0]
+
+    assert page.examples[0].caption == ""
+    assert page.text == f"{sentence}\n\n[image: page-01-example-1.jpg]"
+
+
+def test_icons_and_backgrounds_are_not_examples(tmp_path):
+    drawing = put_picture(0, 0, 595, 842) + put_picture(50, 700, 12, 12)
+    drawing += put_text("Text", 50, 690)
+
+    assert captions(write_pdf(tmp_path / "a.pdf", drawing)) == []
+
+
+def test_small_picture_on_a_photo_stays_with_the_photo(tmp_path):
+    drawing = put_picture(50, 600) + put_picture(130, 610, 12, 12) + put_text("wrong", 50, 588)
+
+    assert captions(write_pdf(tmp_path / "a.pdf", drawing)) == ["wrong"]
 
 
 def test_web_page_keeps_only_the_useful_text(tmp_path):
@@ -275,6 +396,20 @@ def test_script_saves_the_text_and_continues_after_a_failure(tmp_path, capsys):
     assert "FAILED   a-scan.pdf" in output
     assert "SKIPPED  notes.txt" in output
     assert "advert" not in output
+
+
+def test_script_saves_the_pictures_of_the_last_run_only(tmp_path):
+    documents, parsed = tmp_path / "documents", tmp_path / "parsed"
+    documents.mkdir()
+    write_pdf(documents / "a.pdf", put_picture(50, 600) + put_text("correct", 50, 588))
+    folder = parsed / "a.pdf.images"
+    folder.mkdir(parents=True)
+    (folder / "page-09-example-1.jpg").write_text("old")
+
+    assert parse_all(documents, documents, parsed) == 0
+
+    assert [file.name for file in folder.iterdir()] == ["page-01-example-1.jpg"]
+    assert "[image: page-01-example-1.jpg]" in (parsed / "a.pdf.txt").read_text(encoding="utf-8")
 
 
 def test_script_explains_when_there_is_no_document(tmp_path, capsys):

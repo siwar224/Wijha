@@ -10,10 +10,11 @@ from collections.abc import Callable
 from pathlib import Path
 from xml.etree.ElementTree import ParseError
 
-from pypdf import PdfReader
-from pypdf.errors import DependencyError, PyPdfError
+import pypdfium2 as pdfium
 
 from app.rag.cleaning import clean_text, join_cut_lines
+from app.rag.examples import take_examples
+from app.rag.pdf import pieces_to_text, read_pieces
 from app.rag.schemas import Page
 from app.rag.web_page import decode_html, html_to_text
 from app.rag.word import word_to_text
@@ -33,27 +34,33 @@ def load_document(path: Path) -> list[Page]:
 
 
 def load_pdf(path: Path) -> list[Page]:
+    pages, empty = [], []
     try:
-        reader = PdfReader(path)
-        if reader.is_encrypted and not reader.decrypt(""):
-            raise DocumentError(f"{path.name}: the PDF is protected by a password")
-        texts = [join_cut_lines(clean_text(page.extract_text())) for page in reader.pages]
-    except DependencyError as error:
-        raise DocumentError(f"{path.name}: the PDF is encrypted, save a copy first") from error
-    except PyPdfError as error:
+        with pdfium.PdfDocument(path) as pdf:
+            for number, page in enumerate(pdf, start=1):
+                examples, pieces = take_examples(page, read_pieces(page), path.name, number)
+                text = join_cut_lines(pieces_to_text(pieces))
+                # The examples come last, so that they do not cut a sentence in two.
+                references = "\n".join(example.line for example in examples)
+                text = f"{text}\n\n{references}".strip()
+                if text:
+                    pages.append(
+                        Page(source=path.name, number=number, text=text, examples=examples)
+                    )
+                else:
+                    empty.append(str(number))
+    except pdfium.PdfiumError as error:
+        # For example: the file is damaged, or it is protected by a password.
         raise DocumentError(f"{path.name}: the PDF cannot be read ({error})") from error
 
-    if not texts:
-        raise DocumentError(f"{path.name}: the PDF has no pages")
     # Refuse the document rather than lose a page without telling anyone.
-    if empty := [str(number) for number, text in enumerate(texts, start=1) if not text]:
+    if empty:
         raise DocumentError(
             f"{path.name}: no text on page {', '.join(empty)}. It is blank or an image"
         )
-    return [
-        Page(source=path.name, number=number, text=text)
-        for number, text in enumerate(texts, start=1)
-    ]
+    if not pages:
+        raise DocumentError(f"{path.name}: the PDF has no pages")
+    return pages
 
 
 def load_web_page(path: Path) -> list[Page]:

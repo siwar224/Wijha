@@ -14,7 +14,7 @@ JOINED_LETTERS = str.maketrans(
 INVISIBLE = dict.fromkeys(map(ord, "\u00ad\u200b\ufeff\x00"))
 
 # "1) ", "2. ", "a) ", "- " or a bullet: a new point of a list.
-LIST_POINT = re.compile(r"(?:[0-9]{1,2}[.)]|[a-z]\)|[-–•▪])\s")
+LIST_POINT = re.compile(r"(?:[0-9]{1,2}[.)]|[a-z]\)|[-–•▪■●◦])\s")
 SENTENCE_END = (".", ";", ":", "!", "?")
 # A word or a link cut after "-", or a link cut after "_", "=" or "&": no space is missing.
 CUT_INSIDE = re.compile(r"\S-$|https?://\S*[_=&]$")
