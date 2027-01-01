@@ -4,6 +4,7 @@ from app.llm.base import LLMRejected
 from app.rag.embeddings import MODEL
 from app.rag.schemas import Chunk
 from app.rag.store import Index, save_index
+from app.rag.visas import DOCUMENT_VISAS
 from scripts.build_index import build
 
 CHUNKS = [
@@ -70,6 +71,19 @@ def test_the_script_indexes_every_document(documents, tmp_path):
     assert index.model == MODEL
     assert [entry.chunk.source for entry in index.entries] == ["a.html", "b.html"]
     assert embedder.texts == [entry.chunk.text for entry in index.entries]
+
+
+def test_a_document_without_a_visa_label_is_indexed_with_a_warning(documents, tmp_path, capsys):
+    file = tmp_path / "index.json"
+    (documents / "a.html").rename(documents / "Annex_A-Photograph_Guidelines.html")
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(DOCUMENT_VISAS, "Annex_A-Photograph_Guidelines.html", "all")
+        assert build(FakeEmbedder(), documents, file) == 0
+
+    [warning] = [line for line in capsys.readouterr().out.splitlines() if "WARNING" in line]
+    assert "b.html: it has no visa label" in warning
+    assert len(read(file).entries) == 2
 
 
 def test_running_again_replaces_the_index(documents, tmp_path):

@@ -9,7 +9,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from app.rag.chunking import chunk_pages
+from app.rag.chunking import chunk_pages, find_problems
 from app.rag.loaders import LOADERS, DocumentError, load_document
 from app.rag.schemas import Chunk
 from scripts.parse_documents import DOCUMENTS, ROOT, find_documents, output_path
@@ -28,6 +28,12 @@ def describe(chunk: Chunk) -> str:
     if chunk.images:
         details.append(f"{len(chunk.images)} picture(s)")
     return ", ".join(details)
+
+
+def print_problems(chunks: list[Chunk]) -> None:
+    for chunk in chunks:
+        for problem in find_problems(chunk):
+            print(f"CHECK    {chunk.source}, chunk {chunk.number}: {problem}")
 
 
 def chunk_all(path: Path, documents: Path = DOCUMENTS, output_folder: Path = CHUNKS) -> int:
@@ -57,6 +63,7 @@ def chunk_all(path: Path, documents: Path = DOCUMENTS, output_folder: Path = CHU
         print(f"OK       {file.name}: {len(chunks)} chunk(s) -> {output}")
         for chunk in chunks:
             print(f"         {describe(chunk)}")
+        print_problems(chunks)
     return failed
 
 

@@ -3,11 +3,15 @@
 import re
 from html.parser import HTMLParser
 
+from app.rag.blocks import looks_like_title
 from app.rag.tables import Cell, table_to_lines
 
 IGNORED = {"script", "style", "noscript", "template", "svg", "title", "nav", "footer",
            "aside", "button", "select"}  # fmt: skip
 HEADINGS = {"h1", "h2", "h3", "h4", "h5", "h6"}
+# Many sites write a title as a short line in bold. It goes below the real ones, h1 to h6.
+BOLD = {"b", "strong"}
+BOLD_TITLE = "#" * 7 + " "
 # These tags start a new line. Others, such as <b> or <a>, stay inside a sentence.
 BLOCKS = HEADINGS | {"p", "div", "section", "article", "main", "header", "ul", "ol", "li",
                      "br", "hr", "dl", "dt", "dd", "blockquote", "caption"}  # fmt: skip
@@ -43,6 +47,9 @@ class PageReader(HTMLParser):
         self.main_lines: list[str] = []
         self._line = ""
         self._prefix = ""
+        self._bold_depth = 0
+        # True if the whole line is in bold so far. None if it has no text yet.
+        self._all_bold: bool | None = None
         self._ignored_tag: str | None = None
         self._ignored_depth = 0
         self._main_depth = 0
@@ -61,6 +68,8 @@ class PageReader(HTMLParser):
             self._tables[-1].rows.append([])
         elif tag in ("td", "th") and self._tables:
             self._open_cell(dict(attrs))
+        elif tag in BOLD:
+            self._bold_depth += 1
         elif tag in BLOCKS:
             self._new_line()
             if tag == "main":
@@ -84,6 +93,8 @@ class PageReader(HTMLParser):
             self._close_table()
         elif tag in ("td", "th", "tr") and self._tables:
             self._tables[-1].cell = None
+        elif tag in BOLD:
+            self._bold_depth = max(0, self._bold_depth - 1)
         elif tag in BLOCKS:
             self._new_line()
             if tag == "main":
@@ -96,6 +107,8 @@ class PageReader(HTMLParser):
             self._tables[-1].cell.text += data
         else:
             self._line += data
+            if data.strip():
+                self._all_bold = self._all_bold is not False and self._bold_depth > 0
 
     def close(self) -> None:
         super().close()
@@ -109,8 +122,13 @@ class PageReader(HTMLParser):
             self._tables[-1].cell.text += " "
             return
         text = " ".join(self._line.split())
+        is_bold, self._all_bold = self._all_bold, None
+        # A forgotten </b> must not turn the rest of the page into titles.
+        self._bold_depth = 0
         self._line = ""
         if text:
+            if is_bold and not self._prefix and looks_like_title(text):
+                self._prefix = BOLD_TITLE
             self._add(self._prefix + text)
             self._prefix = ""
 

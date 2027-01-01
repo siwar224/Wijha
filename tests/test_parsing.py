@@ -266,6 +266,27 @@ def test_web_page_keeps_only_the_useful_text(tmp_path):
     assert text == "## Visa fees\nThe fee is 90 €,\npaid in dinars.\n- Adults\n- Children"
 
 
+def test_a_short_line_in_bold_is_a_title(tmp_path):
+    page = tmp_path / "contacts.html"
+    page.write_text(
+        "<h1>Contacts</h1><p><strong>CITY MUSEUM</strong></p><p>1, Green Street</p>"
+        "<p><b>Opening hours:</b></p><p><b>Note</b>: closed today.</p>"
+        "<ul><li><b>Ticket</b></li></ul><p><b>City Library<p>Open today</p><p>Free</p>",
+        encoding="utf-8",
+    )
+    assert load_document(page)[0].text.split("\n") == [
+        "# Contacts",
+        "####### CITY MUSEUM",
+        "1, Green Street",
+        "Opening hours:",
+        "Note: closed today.",
+        "- Ticket",
+        "####### City Library",
+        "Open today",
+        "Free",
+    ]
+
+
 def test_web_page_without_main_is_still_read(tmp_path):
     assert web_text(tmp_path, "<nav>Menu</nav><div>Rules</div>") == "Rules"
 

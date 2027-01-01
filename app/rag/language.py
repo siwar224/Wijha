@@ -12,9 +12,13 @@ SMALL_WORDS: dict[Language, set[str]] = {
               "au aux ou qui en il".split()),
 }  # fmt: skip
 
+# "esteri.it" is not the English word "it".
+ADDRESS = re.compile(r"\S+@\S+|(?:https?://|www\.)\S+", re.IGNORECASE)
+
 
 def find_language(text: str) -> Language | None:
     """None when the text gives no clear answer, as in "90 €" or "Tunis"."""
+    text = ADDRESS.sub(" ", text)
     letters = [character for character in text if character.isalpha()]
     arabic = sum("\u0600" <= character <= "\u06ff" for character in letters)
     if arabic > len(letters) / 2:

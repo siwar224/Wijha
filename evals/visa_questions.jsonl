@@ -1,0 +1,52 @@
+{"language": "en", "visas": ["study"], "question": "How much money must I show for a study visa?"}
+{"language": "en", "visas": ["study"], "question": "I got accepted at the University of Bologna, what do I do next?"}
+{"language": "en", "visas": ["study"], "question": "Do international students need health insurance?"}
+{"language": "en", "visas": ["study"], "question": "I won a scholarship in Milan. Does it replace the bank statement?"}
+{"language": "en", "visas": ["study"], "question": "Papers for a 6 month internship in Turin"}
+{"language": "en", "visas": ["study"], "question": "I am going to Siena for an Italian language course"}
+{"language": "en", "visas": ["study"], "question": "Can I work while studying in Italy?"}
+{"language": "en", "visas": ["tourist"], "question": "Which documents do I need for a tourist visa?"}
+{"language": "en", "visas": ["tourist"], "question": "Do I need a hotel booking?"}
+{"language": "en", "visas": ["tourist"], "question": "I rented a studio in Rome for two weeks, is that enough as proof of accommodation?"}
+{"language": "en", "visas": ["tourist"], "question": "At what stage do I give my fingerprints?"}
+{"language": "en", "visas": ["tourist"], "question": "Of course I have a job. Do I need a letter from my employer?"}
+{"language": "en", "visas": ["tourist"], "question": "Is a diplomatic passport holder exempt?"}
+{"language": "en", "visas": ["tourist"], "question": "What is the size of the photo?"}
+{"language": "en", "visas": ["tourist", "study"], "question": "What is the difference between a tourist visa and a student visa?"}
+{"language": "en", "visas": ["tourist", "study"], "question": "I am a student and I want to spend my holidays in Venice"}
+{"language": "fr", "visas": ["study"], "question": "Quels papiers pour un visa d'études ?"}
+{"language": "fr", "visas": ["study"], "question": "Je suis admis à l'université de Padoue, comment demander le visa ?"}
+{"language": "fr", "visas": ["study"], "question": "Je veux étudier en Italie, combien dois-je avoir sur mon compte ?"}
+{"language": "fr", "visas": ["study"], "question": "VISA ETUDIANT prix"}
+{"language": "fr", "visas": ["study"], "question": "J'ai trouvé un stage à Milan, quel visa ?"}
+{"language": "fr", "visas": ["study"], "question": "Est-ce que la bourse suffit comme preuve de ressources ?"}
+{"language": "fr", "visas": ["study"], "question": "Mon fils part faire un master à Turin, faut-il un logement ?"}
+{"language": "fr", "visas": ["study"], "question": "Je vais suivre des cours de langue à Pérouse"}
+{"language": "fr", "visas": ["study"], "question": "La préinscription sur Universitaly est-elle obligatoire ?"}
+{"language": "fr", "visas": ["tourist"], "question": "Combien de temps avant le départ dois-je déposer mon dossier ?"}
+{"language": "fr", "visas": ["tourist"], "question": "Je pars en vacances à Naples, quels documents ?"}
+{"language": "fr", "visas": ["tourist"], "question": "Ma demande est en cours, puis-je récupérer mon passeport ?"}
+{"language": "fr", "visas": ["tourist"], "question": "Faut-il une assurance voyage ?"}
+{"language": "fr", "visas": ["tourist"], "question": "Quel est le prix du visa touristique ?"}
+{"language": "fr", "visas": ["tourist", "study"], "question": "Je suis étudiante à Sfax et je veux visiter Florence cet été"}
+{"language": "fr", "visas": ["tourist", "study"], "question": "Puis-je étudier avec un visa de tourisme ?"}
+{"language": "ar", "visas": ["study"], "question": "ما هي الوثائق المطلوبة لتأشيرة الدراسة؟"}
+{"language": "ar", "visas": ["study"], "question": "أنا طالبة وأريد السفر إلى إيطاليا لإكمال الماجستير"}
+{"language": "ar", "visas": ["study"], "question": "تم قبولي في جامعة روما، ماذا أفعل الآن؟"}
+{"language": "ar", "visas": ["study"], "question": "هل يحتاج الطلاب إلى تأمين صحي؟"}
+{"language": "ar", "visas": ["study"], "question": "نحب نقرا في إيطاليا، شنوة الوراق اللازمة؟"}
+{"language": "ar", "visas": ["study"], "question": "قداش لازم يكون عندي فلوس باش ناخو فيزا قراية؟"}
+{"language": "ar", "visas": ["study"], "question": "عندي تربص في ميلانو، شنية الفيزا اللي نعملها؟"}
+{"language": "ar", "visas": ["study"], "question": "nheb na9ra fi italia, chnowa lazem ?"}
+{"language": "ar", "visas": ["tourist"], "question": "كم سعر التأشيرة؟"}
+{"language": "ar", "visas": ["tourist"], "question": "هل أنا مطالب بحجز فندق؟"}
+{"language": "ar", "visas": ["tourist"], "question": "أين أقدم طلب التأشيرة؟"}
+{"language": "ar", "visas": ["tourist"], "question": "ما هي شروط التأشيرة السياحية؟"}
+{"language": "ar", "visas": ["tourist"], "question": "نحب نمشي لإيطاليا نحوّس، شنوة يلزمني؟"}
+{"language": "ar", "visas": ["tourist"], "question": "وقتاش يحل مكتب الفيزا؟"}
+{"language": "ar", "visas": ["tourist", "study"], "question": "أنا طالب في تونس وأريد زيارة روما في العطلة"}
+{"language": "ar", "visas": ["tourist", "study"], "question": "شنوة الفرق بين فيزا سياحة وفيزا دراسة؟"}
+{"language": "en", "visas": ["tourist"], "known_miss": "The student is someone else", "question": "My brother is a student in Pisa. Can he write my invitation letter?"}
+{"language": "fr", "visas": ["tourist"], "known_miss": "The study word is the customer's situation, not the visa", "question": "Je suis étudiant à Tunis, je pars une semaine à Rome. Que dois-je fournir ?"}
+{"language": "ar", "visas": ["tourist"], "known_miss": "This word means both student and asking for", "question": "أنا طالب فيزا لإيطاليا، شنوة الوراق؟"}
+{"language": "en", "visas": ["study"], "known_miss": "No study word", "question": "I will join the Politecnico in September. Which papers do I need?"}

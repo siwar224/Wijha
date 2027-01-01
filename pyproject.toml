@@ -16,7 +16,8 @@ dependencies = [
 
 # Tools for developing the app, not for running it.
 [dependency-groups]
-dev = ["pytest>=9"]
+# tokenizers counts tokens in the dashboard, which is not part of the app.
+dev = ["pytest>=9", "tokenizers>=1"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

@@ -68,7 +68,7 @@ class Labels(BaseModel):
 class Result:
     question: Question
     label: Label
-    # Every chunk with its score, the best first. A customer would only get the top 3.
+    # Every chunk with its score, the best first. A customer would only get the top 5.
     found: list[tuple[str, float]]
 
     @property
@@ -128,11 +128,16 @@ def _name(result: SearchResult, short_names: dict[str, str]) -> str:
     return f"{short_names[result.chunk.source]} {result.chunk.number}"
 
 
-def measure(positions: list[int | None]) -> tuple[int, int, float]:
-    """Hit@1, Hit@3 and MRR. Below the top 3 counts as not found."""
-    top = [position for position in positions if position and position <= RESULTS]
-    mrr = sum(1 / position for position in top) / len(positions) if positions else 0.0
-    return top.count(1), len(top), mrr
+def measure(positions: list[int | None]) -> tuple[int, int, int, float]:
+    """Hit@1, Hit@3, Hit@5 and MRR.
+
+    The MRR only counts the top 3, even if the search returns more: the scores of
+    different dates stay comparable.
+    """
+    found = [position for position in positions if position]
+    hit_1, hit_3, hit_5 = (sum(position <= top for position in found) for top in (1, 3, 5))
+    mrr = sum(1 / p for p in found if p <= 3) / len(positions) if positions else 0.0
+    return hit_1, hit_3, hit_5, mrr
 
 
 def likely_range(right: int, total: int) -> tuple[float, float]:
@@ -145,19 +150,21 @@ def likely_range(right: int, total: int) -> tuple[float, float]:
     return (middle - margin) / size, (middle + margin) / size
 
 
-def without_searching(results: list[Result]) -> tuple[int, int]:
-    """Hit@1 and Hit@3 of a fake search that gives the same 3 answers to everybody.
+def without_searching(results: list[Result]) -> tuple[int, int, int]:
+    """Hit@1, Hit@3 and Hit@5 of a fake search that gives the same answers to everybody.
 
     It shows how easy the test is. A good search must do clearly better.
     """
     rights = [set(result.label.right) for result in results]
     names = sorted(set().union(*rights))
-    first = max(sum(name in right for right in rights) for name in names)
-    top = max(
-        sum(not right.isdisjoint(three) for right in rights)
-        for three in combinations(names, min(RESULTS, len(names)))
-    )
-    return first, top
+
+    def best(size: int) -> int:
+        return max(
+            sum(not right.isdisjoint(same) for right in rights)
+            for same in combinations(names, min(size, len(names)))
+        )
+
+    return best(1), best(3), best(5)
 
 
 def build_report(results: list[Result], model: str) -> str:
@@ -170,8 +177,8 @@ def build_report(results: list[Result], model: str) -> str:
         f"{len(answered)} questions have an answer in the chunks, {len(unanswered)} have none. "
         "The labels were written by Claude.",
         "",
-        "| Questions | Hit@1 | Hit@3 | MRR |",
-        "| --- | --- | --- | --- |",
+        "| Questions | Hit@1 | Hit@3 | Hit@5 | MRR |",
+        "| --- | --- | --- | --- | --- |",
         _row("All", answered, lambda r: r.position),
     ]
     for language in sorted({result.question.language for result in answered}):
@@ -187,11 +194,11 @@ def build_report(results: list[Result], model: str) -> str:
             lambda r: r.position_of(r.label.right + r.label.also_possible),
         )
     )
-    first, top = without_searching(answered)
     total = len(answered)
-    lines.append(f"| Same 3 chunks for everybody | {_rate(first, total)} | {_rate(top, total)} | |")
+    same = " | ".join(_rate(count, total) for count in without_searching(answered))
+    lines.append(f"| Same chunks for everybody | {same} | |")
 
-    hit1, hit3, _ = measure([result.position for result in answered])
+    hit1, hit3, *_ = measure([result.position for result in answered])
     low1, high1 = likely_range(hit1, total)
     low3, high3 = likely_range(hit3, total)
     lines += [
@@ -201,7 +208,7 @@ def build_report(results: list[Result], model: str) -> str:
         "",
         "## Mistakes: the right chunk is not first",
         "",
-        "| Question | Right | Position | Top 3 | Debatable |",
+        "| Question | Right | Position | Top 5 | Debatable |",
         "| --- | --- | --- | --- | --- |",
     ]
     lines += [
@@ -226,9 +233,9 @@ def build_report(results: list[Result], model: str) -> str:
 
 
 def _row(name: str, results: list[Result], position: Callable[[Result], int | None]) -> str:
-    hit1, hit3, mrr = measure([position(result) for result in results])
-    total = len(results)
-    return f"| {name} | {_rate(hit1, total)} | {_rate(hit3, total)} | {mrr:.2f} |"
+    *hits, mrr = measure([position(result) for result in results])
+    rates = " | ".join(_rate(count, len(results)) for count in hits)
+    return f"| {name} | {rates} | {mrr:.2f} |"
 
 
 def _rate(count: int, total: int) -> str:

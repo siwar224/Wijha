@@ -1,0 +1,42 @@
+{"language": "en", "kind": "plain", "visa": "study", "question": "What documents does a student visa application need?"}
+{"language": "en", "kind": "plain", "visa": "study", "question": "I have a place at a university in Naples. When should I apply for the visa?"}
+{"language": "en", "kind": "plain", "visa": "study", "question": "Is a scholarship letter enough to prove my income?"}
+{"language": "en", "kind": "tricky", "visa": "study", "question": "I was accepted for a two-year nursing degree in Genoa, which papers do I bring?"}
+{"language": "en", "kind": "tricky", "visa": "study", "question": "My daughter starts at the Conservatory of Milan in October. What must she submit?"}
+{"language": "en", "kind": "tricky", "visa": "study", "question": "I will take Italian lessons in Florence for five months, which visa do I ask for?"}
+{"language": "en", "kind": "plain", "visa": "tourist", "question": "I am going on holiday to Sicily, what do I have to show?"}
+{"language": "en", "kind": "plain", "visa": "tourist", "question": "What are the conditions for a tourist visa?"}
+{"language": "en", "kind": "tricky", "visa": "tourist", "question": "I study medicine in Tunis and want to see Venice for five days. What do I bring?"}
+{"language": "en", "kind": "tricky", "visa": "tourist", "question": "My sister is at university in Rome, and I am going to visit her for ten days. Which papers do I need?"}
+{"language": "en", "kind": "plain", "visa": "unclear", "question": "How many photos do I have to give?"}
+{"language": "en", "kind": "plain", "visa": "unclear", "question": "Can I pay the fee by card?"}
+{"language": "en", "kind": "tricky", "visa": "unclear", "question": "I work at a university in Tunis. How do I prove my salary?"}
+{"language": "en", "kind": "plain", "visa": "both", "question": "Do tourists and students pay the same price?"}
+{"language": "fr", "kind": "plain", "visa": "study", "question": "Quelle assurance faut-il pour un visa étudiant ?"}
+{"language": "fr", "kind": "plain", "visa": "study", "question": "Je suis inscrite à l'université de Pise, quels justificatifs dois-je fournir ?"}
+{"language": "fr", "kind": "plain", "visa": "study", "question": "Mon stage à Bologne dure quatre mois, que dois-je apporter ?"}
+{"language": "fr", "kind": "tricky", "visa": "study", "question": "J'ai été pris dans une école de cuisine à Parme pour un an. Quel dossier préparer ?"}
+{"language": "fr", "kind": "tricky", "visa": "study", "question": "Je pars en échange avec mon école d'ingénieurs pour un semestre à Turin, que faut-il ?"}
+{"language": "fr", "kind": "tricky", "visa": "study", "question": "Je commence une licence à Rome en septembre, quels papiers ?"}
+{"language": "fr", "kind": "plain", "visa": "tourist", "question": "Je veux visiter la Toscane en juin, quels documents préparer ?"}
+{"language": "fr", "kind": "plain", "visa": "tourist", "question": "Quels justificatifs pour un visa touristique ?"}
+{"language": "fr", "kind": "tricky", "visa": "tourist", "question": "Je suis étudiante en droit à Sousse et je pars cinq jours à Milan pour voir les musées. Que dois-je fournir ?"}
+{"language": "fr", "kind": "tricky", "visa": "tourist", "question": "Après mes études, je m'offre dix jours de plage en Sardaigne. Quel dossier ?"}
+{"language": "fr", "kind": "plain", "visa": "unclear", "question": "Mon passeport expire dans deux mois, est-ce un problème ?"}
+{"language": "fr", "kind": "plain", "visa": "unclear", "question": "Où se trouve le bureau des visas ?"}
+{"language": "fr", "kind": "tricky", "visa": "unclear", "question": "Mon frère, étudiant à Tunis, peut-il déposer le dossier à ma place ?"}
+{"language": "fr", "kind": "plain", "visa": "both", "question": "Visa d'études ou visa de tourisme : lequel est le plus rapide ?"}
+{"language": "ar", "kind": "plain", "visa": "study", "question": "شنوما الوراق متاع فيزا الدراسة؟"}
+{"language": "ar", "kind": "plain", "visa": "study", "question": "قبلوني في جامعة بادوفا، شنوة نعمل توة؟"}
+{"language": "ar", "kind": "plain", "visa": "study", "question": "أنا طالب مقبول في كلية الطب في بولونيا، ما المطلوب مني؟"}
+{"language": "ar", "kind": "tricky", "visa": "study", "question": "باش نعمل فورماسيون في ميلانو ستة شهور، شنوة يلزمني؟"}
+{"language": "ar", "kind": "tricky", "visa": "study", "question": "سأتعلم اللغة الإيطالية في معهد في سيينا لمدة خمسة أشهر، ما الوثائق المطلوبة؟"}
+{"language": "ar", "kind": "tricky", "visa": "study", "question": "bech na3mel licence fi roma, chnowa el wra9 ?"}
+{"language": "ar", "kind": "plain", "visa": "tourist", "question": "أريد قضاء العطلة في صقلية، ما هي الوثائق المطلوبة؟"}
+{"language": "ar", "kind": "plain", "visa": "tourist", "question": "شنية شروط فيزا السياحة؟"}
+{"language": "ar", "kind": "tricky", "visa": "tourist", "question": "أنا طالبة في صفاقس ونحب نعمل جمعة في البندقية نتفرج على البلاد، شنوة لازمني؟"}
+{"language": "ar", "kind": "tricky", "visa": "tourist", "question": "ولدي يقرا في روما ونحب نمشي نزوره عشرة أيام، شنوة الوراق؟"}
+{"language": "ar", "kind": "plain", "visa": "unclear", "question": "بقداش الفيزا؟"}
+{"language": "ar", "kind": "tricky", "visa": "unclear", "question": "أنا طالب تأشيرة لأول مرة، كم صورة أحتاج؟"}
+{"language": "ar", "kind": "tricky", "visa": "unclear", "question": "أنا طالب موعد من شهر وما جاوبني حد، شنوة نعمل؟"}
+{"language": "ar", "kind": "plain", "visa": "both", "question": "هل يدفع الطالب والسائح نفس الرسوم؟"}

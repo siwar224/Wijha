@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from itertools import pairwise
 from typing import Literal, NamedTuple
 
-from app.rag.cleaning import LIST_POINT
+from app.rag.cleaning import LIST_POINT, SENTENCE_END
 from app.rag.language import Language, find_language
 from app.rag.schemas import Page
 
@@ -16,6 +16,10 @@ NUMBER = re.compile(r"([0-9]{1,2})[.)]\s")
 HEADING = re.compile(r"(#+)\s+(.+)")
 # A PDF does not say which lines are titles, so short lines are considered.
 LONGEST_TITLE = 80
+# A title can end with a long reference: "INTERNSHIP VISA (Article 39-bis, ...)". It does
+# not count in those 80 characters, but the whole line still has a limit.
+IN_BRACKETS = re.compile(r"\s*\([^()]*\)")
+LONGEST_TITLE_LINE = 200
 # Titles found that way are placed below the real ones, which have levels 1 to 9.
 GUESSED_LEVEL = 10
 
@@ -25,6 +29,8 @@ class Line(NamedTuple):
     page: int | None
     # The file name, if the line refers to a picture.
     image: str | None = None
+    # It continues the point of a list above it: the two must not be cut apart.
+    continues: bool = False
 
 
 @dataclass
@@ -50,16 +56,23 @@ class Block:
 
 def find_blocks(pages: list[Page]) -> list[Block]:
     blocks: list[Block] = []
+    lines = [line.strip() for page in pages for line in page.text.split("\n")]
+    # One title can be only the name of the page. From two, the author marks the titles,
+    # and a guess would only add wrong ones, such as an address.
+    guess = sum(bool(HEADING.fullmatch(line)) for line in lines) < 2
     for page in pages:
-        for block in page_blocks(page):
+        for block in page_blocks(page, guess):
             add_block(blocks, block)
     blocks = keep_lonely_titles(blocks)
     set_languages(blocks)
     return attach_intros(blocks)
 
 
-def page_blocks(page: Page) -> list[Block]:
-    """One block per line. add_block then joins the points of a list, and so on."""
+def page_blocks(page: Page, guess: bool = True) -> list[Block]:
+    """One block per line. add_block then joins the points of a list, and so on.
+
+    guess: look for titles that are not marked.
+    """
     pictures = {example.line: example for example in page.examples}
     lines = [line.strip() for line in page.text.split("\n") if line.strip()]
 
@@ -88,7 +101,7 @@ def page_blocks(page: Page) -> list[Block]:
         else:
             above = lines[index - 1] if index else ""
             below = lines[index + 1] if index + 1 < len(lines) else ""
-            if below not in pictures and is_title(above, text, below):
+            if guess and below not in pictures and is_title(above, text, below):
                 blocks.append(Block("title", [line], level=GUESSED_LEVEL))
             else:
                 blocks.append(Block("paragraph", [line]))
@@ -108,8 +121,10 @@ def is_title(above: str, text: str, below: str) -> bool:
 
 
 def looks_like_title(text: str) -> bool:
+    short = IN_BRACKETS.sub("", text)
     return (
-        len(text) <= LONGEST_TITLE
+        0 < len(short) <= LONGEST_TITLE
+        and len(text) <= LONGEST_TITLE_LINE
         and not text[0].islower()
         and text[-1] not in ".,;:!?؟،؛"
         and not LIST_POINT.match(text)
@@ -128,14 +143,40 @@ def add_block(blocks: list[Block], new: Block) -> None:
             del blocks[start + 1 :]
             for block in between:
                 if block.kind != "pictures":
-                    blocks[start].lines += block.lines
-            blocks[start].lines += new.lines
+                    continue_list(blocks[start], block.lines)
+            continue_list(blocks[start], new.lines)
             blocks += [block for block in between if block.kind == "pictures"]
             return
     elif new.kind in ("table", "pictures") and blocks and blocks[-1].kind == new.kind:
         blocks[-1].lines += new.lines
         return
+    elif new.kind == "paragraph":
+        cut = list_cut_by_page(blocks, new)
+        if cut is not None:
+            continue_list(cut, new.lines)
+            return
     blocks.append(new)
+
+
+def continue_list(block: Block, lines: list[Line]) -> None:
+    """Add lines to a list. In a numbered list, a line without a number goes with its point."""
+    numbered = block.last_number > 0
+    for line in lines:
+        block.lines.append(line._replace(continues=numbered and not NUMBER.match(line.text)))
+
+
+def list_cut_by_page(blocks: list[Block], new: Block) -> Block | None:
+    """The numbered list whose last sentence stops at the end of the page above new."""
+    # The pictures are always written at the end of their page.
+    above = next((block for block in reversed(blocks) if block.kind != "pictures"), None)
+    page = new.lines[0].page
+    if above is None or above.kind != "list" or not above.last_number or page is None:
+        return None
+    if above.lines[-1].page != page - 1 or above.lines[-1].text.endswith(SENTENCE_END):
+        return None
+    # Some lists have no final punctuation at all: then its absence says nothing.
+    others = above.lines[:-1]
+    return above if all(line.text.endswith(SENTENCE_END) for line in others) else None
 
 
 def list_to_continue(blocks: list[Block], new: Block) -> int | None:
@@ -148,7 +189,8 @@ def list_to_continue(blocks: list[Block], new: Block) -> int | None:
         if block.kind == "list":
             follows = number == block.last_number + 1 and number > 1
             if number and block.last_number:
-                return index if follows and same_language(block, new) else None
+                # 12) after 11) is the same list, even if it quotes another language.
+                return index if follows else None
             # Points without numbers: "a)", "-" or a bullet.
             return index if just_before and same_language(block, new) else None
         if block.kind == "title":

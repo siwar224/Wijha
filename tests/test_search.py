@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from app.llm.base import LLMRejected
 from app.rag.embeddings import MODEL
 from app.rag.schemas import Chunk
-from app.rag.search import search
+from app.rag.search import SearchResult, complete_lists, search
 from app.rag.store import Entry, Index, IndexNotReady, load_index, save_index
 from scripts.search_page import app, get_embedder, get_index_file
 
@@ -41,10 +41,11 @@ def find(question, *entries):
     return [result.chunk.text for result in search(question, FakeEmbedder(), index)]
 
 
-def test_gives_the_three_closest_chunks_in_order():
-    entries = [entry("far", 80), entry("second", 30), entry("first", 5), entry("third", 60)]
+def test_gives_the_five_closest_chunks_in_order():
+    degrees = {"far": 80, "second": 20, "first": 5, "fifth": 70, "third": 40, "fourth": 60}
+    entries = [entry(name, angle) for name, angle in degrees.items()]
 
-    assert find(ENGLISH, *entries) == ["first", "second", "third"]
+    assert find(ENGLISH, *entries) == ["first", "second", "third", "fourth", "fifth"]
 
 
 def test_the_score_is_the_cosine_similarity():
@@ -81,6 +82,27 @@ def test_close_chunks_that_are_not_translations_all_stay():
     ]
 
     assert find(ENGLISH, *entries) == ["a", "same language", "other document"]
+
+
+def test_a_cut_list_is_given_with_all_its_parts_in_order():
+    def chunk(number, first_line, language="en", source="visa.pdf"):
+        text = f"{first_line}\n\ntext"
+        return Chunk(source=source, number=number, title="", text=text, language=language)
+
+    chunks = [
+        chunk(1, "Papers (part 1 of 3)"), chunk(2, "Papers (part 2 of 3)"),
+        chunk(3, "Papers (part 3 of 3)"), chunk(4, "Papiers (part 1 of 3)", "fr"),
+        chunk(5, "Papiers (part 2 of 3)", "fr"), chunk(6, "Papiers (part 3 of 3)", "fr"),
+        chunk(7, "Fees"), chunk(1, "Papers (part 1 of 3)", source="other.pdf"),
+    ]  # fmt: skip
+    index = Index(model=MODEL, entries=[Entry(chunk=item, vector=[1.0]) for item in chunks])
+    # The search found part 3, its translation, another chunk, then part 1.
+    found = [SearchResult(chunk=chunks[place], score=0.9 - place / 10) for place in (2, 3, 6, 0)]
+
+    given = complete_lists(found, index)
+
+    assert [text.chunk for text in given] == [chunks[0], chunks[1], chunks[2], chunks[6]]
+    assert [text.score is None for text in given] == [False, True, False, False]
 
 
 def test_loads_what_was_saved(tmp_path):
