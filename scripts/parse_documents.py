@@ -1,4 +1,4 @@
-"""Parse every document in documents/ and save the text in parsed/ to check it.
+"""Parse every document in documents/ and save the result in parsed/ to check it.
 
     python -m scripts.parse_documents
 
@@ -48,6 +48,26 @@ def output_path(file: Path, documents: Path, parsed: Path) -> Path:
     return parsed / inside.with_name(inside.name + ".txt")
 
 
+def save_examples(pages: list[Page], folder: Path) -> str:
+    """Save the pictures in the folder, and return a summary to print."""
+    # Pictures left by an earlier run.
+    for old in folder.glob("page-*-example-*.jpg"):
+        old.unlink()
+    examples = [example for page in pages for example in page.examples]
+    if not examples:
+        return ""
+
+    folder.mkdir(parents=True, exist_ok=True)
+    for example in examples:
+        (folder / example.file_name).write_bytes(example.image)
+    lines = [f"\n         {len(examples)} picture(s) -> {folder}"]
+    if unknown := [
+        example.file_name for example in examples if not example.caption and not example.verdict
+    ]:
+        lines.append(f"\n         No caption found, please check: {', '.join(unknown)}")
+    return "".join(lines)
+
+
 def parse_all(path: Path, documents: Path = DOCUMENTS, parsed: Path = PARSED) -> int:
     """Parse what is in path. Return the number of documents that failed."""
     files = find_documents(path)
@@ -72,7 +92,12 @@ def parse_all(path: Path, documents: Path = DOCUMENTS, parsed: Path = PARSED) ->
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(to_text(pages), encoding="utf-8")
         characters = sum(len(page.text) for page in pages)
-        print(f"OK       {file.name}: {len(pages)} page(s), {characters} characters -> {output}")
+        # visa.pdf.txt -> visa.pdf.images/
+        pictures = save_examples(pages, output.with_suffix(".images"))
+        print(
+            f"OK       {file.name}: {len(pages)} page(s), {characters} characters -> {output}"
+            + pictures
+        )
     return failed
 
 

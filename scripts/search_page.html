@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wijha document search</title>
+  <link rel="icon" type="image/png" href="/static/icon.png">
+  <style>
+    /* The fonts and colors of the customer page. */
+    @font-face { font-family: "El Messiri"; src: url("/static/fonts/el-messiri-latin.woff2"); font-weight: 400 700; }
+    @font-face { font-family: "Readex Pro"; src: url("/static/fonts/readex-pro-latin.woff2"); font-weight: 160 700; }
+    @font-face { font-family: "Readex Pro"; src: url("/static/fonts/readex-pro-arabic.woff2"); font-weight: 160 700; unicode-range: U+0600-06FF; }
+    :root { color-scheme: light; --green: #2f4b31; --green-soft: #56705a; --light: #fff9f4; --line: #ead3c5; --error: #a3201a; }
+
+    * { box-sizing: border-box; }
+    body { max-width: 860px; margin: 0 auto; padding: 24px 20px 64px; font: 300 16px/1.6 "Readex Pro", system-ui, sans-serif; color: var(--green); background: var(--light); }
+    h1, h2, p, ol { margin: 0; }
+    h1, h2 { font-family: "El Messiri", Georgia, serif; font-weight: 600; line-height: 1.25; }
+    h1 { font-size: 30px; }
+    h2 { font-size: 21px; overflow-wrap: anywhere; }
+    :focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+
+    header { display: flex; align-items: center; gap: 16px; }
+    header img { width: 76px; height: 76px; }
+    form { margin: 24px 0 28px; }
+    label { display: block; margin-bottom: 6px; font-weight: 500; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; }
+    input { flex: 1 1 260px; min-width: 0; min-height: 48px; padding: 8px 14px; font: inherit; color: inherit; background: #fff; border: 1px solid var(--green-soft); border-radius: 10px; }
+    button { min-height: 48px; padding: 8px 26px; font: inherit; font-weight: 500; color: var(--light); background: var(--green); border: 0; border-radius: 10px; cursor: pointer; }
+    button:hover:enabled { background: #223a25; }
+    button:disabled { opacity: 0.5; cursor: default; }
+
+    #status.error { color: var(--error); font-weight: 400; }
+    ol { margin-top: 16px; padding: 0; list-style: none; }
+    li { display: grid; grid-template-columns: 84px minmax(0, 1fr); padding: 24px 0; border-top: 1px solid var(--line); }
+    .score { font-size: 24px; font-weight: 500; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .source { margin: 4px 0 12px; font-size: 14px; color: var(--green-soft); overflow-wrap: anywhere; }
+    /* pre-wrap keeps the line breaks of the document. */
+    .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+    @media (max-width: 520px) { li { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <img src="/static/logo.png" alt="Wijha">
+    <h1>Document search</h1>
+  </header>
+
+  <main>
+    <form id="form">
+      <label for="question">Question in French, English or Arabic</label>
+      <div class="row">
+        <!-- dir="auto" writes Arabic from right to left. -->
+        <input id="question" dir="auto" maxlength="2000" autocomplete="off" required autofocus>
+        <button id="button">Search</button>
+      </div>
+    </form>
+    <p id="status" role="status"></p>
+    <ol id="results"></ol>
+  </main>
+
+  <script>
+    const LANGUAGES = { fr: "French", en: "English", ar: "Arabic" };
+    const form = document.getElementById("form");
+    const question = document.getElementById("question");
+    const button = document.getElementById("button");
+    const status = document.getElementById("status");
+    const results = document.getElementById("results");
+
+    function say(text, isError = false) {
+      status.textContent = text;
+      status.classList.toggle("error", isError);
+    }
+
+    // textContent and never innerHTML: a document must not be able to add code here.
+    function element(tag, className, text) {
+      const made = document.createElement(tag);
+      made.className = className;
+      made.textContent = text;
+      made.dir = "auto";
+      return made;
+    }
+
+    function pages({ first_page: first, last_page: last }) {
+      if (first === null) return null;
+      return first === last ? `page ${first}` : `pages ${first} to ${last}`;
+    }
+
+    function show({ chunk, score }) {
+      const source = [chunk.source, pages(chunk), LANGUAGES[chunk.language], `chunk ${chunk.number}`];
+      // The text begins with the title, which is already shown above it.
+      const text = chunk.text.startsWith(chunk.title) ? chunk.text.slice(chunk.title.length) : chunk.text;
+      const details = document.createElement("div");
+      details.append(
+        element("h2", "", chunk.title || "No title"),
+        element("p", "source", source.filter(Boolean).join(", ")),
+        element("p", "text", text.trim()),
+      );
+      const item = document.createElement("li");
+      item.append(element("p", "score", score.toFixed(2)), details);
+      results.append(item);
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!question.value.trim()) return say("Write a question first.", true);
+
+      results.replaceChildren();
+      button.disabled = true;
+      say("Searching…");
+      try {
+        const response = await fetch("/searches", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question: question.value }),
+        });
+        const answer = await response.json();
+        if (!response.ok) {
+          const reason = typeof answer.detail === "string" ? answer.detail : "The question was refused.";
+          return say(reason, true);
+        }
+        answer.forEach(show);
+        say(`${answer.length} closest chunks. The score goes up to 1, and higher means closer in meaning.`);
+      } catch {
+        say("The search did not answer. Is python -m scripts.search_page still running?", true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

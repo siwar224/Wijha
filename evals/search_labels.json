@@ -1,0 +1,42 @@
+{
+  "labelled_by": "Claude, from the chunk texts only. The first labels were written before any search. On 2027-01-01 each point of the list of documents got its own chunk: the old labels kept their meaning with the new numbers, and the small chunks that answer were added before searching them.",
+  "rule": "A chunk is right if a person who reads only this chunk can answer the question. An empty list means that no chunk answers.",
+  "chunks_fingerprint": "18b456668cacf4d4d0d22e60465ded507856764e3199e848b0836505004a7e7a",
+  "documents": {
+    "photo": "Annex_A-Photograph_Guidelines.pdf",
+    "cost": "Cost for a visa and how to pay – Ambasciata d'Italia Tunisi.html",
+    "tourism": "scheda_informativa_visto_turismo-ENG-FRA.pdf"
+  },
+  "labels": [
+    {"id": "q01", "right": ["tourism 2", "tourism 14"]},
+    {"id": "q02", "right": [], "also_possible": ["tourism 2", "tourism 14", "tourism 11", "tourism 23"], "debatable": "The list asks for proof of a job or of another income, but nothing says how a person without a job shows that they will return. Someone could accept the list as a partial answer."},
+    {"id": "q03", "right": ["tourism 2", "tourism 14", "tourism 8", "tourism 20"], "also_possible": ["tourism 1", "tourism 13"], "debatable": "The list accepts a hotel booking or a declaration of hospitality, so it answers. The invitation chunk describes this case too, but does not say that it replaces the hotel."},
+    {"id": "q04", "right": ["cost 1", "cost 3"]},
+    {"id": "q05", "right": ["cost 1", "cost 3"]},
+    {"id": "q06", "right": []},
+    {"id": "q07", "right": ["photo 3"], "also_possible": ["photo 5"], "debatable": "Photo 5 only has captions of wrong examples with glasses. They suggest the rule without saying it."},
+    {"id": "q08", "right": ["photo 1"], "also_possible": ["tourism 2", "tourism 14", "tourism 5", "tourism 17"], "debatable": "Photo 1 gives the limit of 6 months. The list of documents only says that the photo must be recent."},
+    {"id": "q09", "right": ["tourism 2", "tourism 14", "tourism 10", "tourism 22"]},
+    {"id": "q10", "right": ["tourism 2", "tourism 14", "tourism 4", "tourism 16"]},
+    {"id": "q11", "right": ["tourism 2", "tourism 14", "tourism 12", "tourism 24"]},
+    {"id": "q12", "right": ["cost 1", "cost 3"]},
+    {"id": "q13", "right": ["cost 1", "cost 3"]},
+    {"id": "q14", "right": ["photo 1"], "also_possible": ["tourism 2", "tourism 14", "tourism 5", "tourism 17"], "debatable": "Photo 1 gives the width in mm. The list of documents only says passport-sized."},
+    {"id": "q15", "right": ["photo 1"], "debatable": "The chunk gives the rules for photos from a digital camera. It never mentions a phone or home, so someone could say: no answer."},
+    {"id": "q16", "right": ["photo 2"]},
+    {"id": "q17", "right": ["tourism 2", "tourism 14", "tourism 7", "tourism 19"]},
+    {"id": "q18", "right": ["tourism 1", "tourism 13"], "also_possible": ["tourism 2", "tourism 14"], "debatable": "The rule for a minor who travels with another person is in the invitation chunk. The general list applies to the boy too, but misses the papers special to his case."},
+    {"id": "q19", "right": ["cost 1", "cost 3"]},
+    {"id": "q20", "right": ["cost 1", "cost 3"], "debatable": "The chunk says that the fees apply at the visa centre and are paid in cash. It does not say in so many words: pay there when you hand in the file."},
+    {"id": "q21", "right": ["cost 1", "cost 3"], "debatable": "The table shows a lower price by age and for a study visa, and none for a student who travels as a tourist. The answer comes from what is absent."},
+    {"id": "q22", "right": ["photo 3"]},
+    {"id": "q23", "right": ["tourism 2", "tourism 14", "tourism 5", "tourism 17"], "debatable": "The list asks for \"a photograph\", so one. It does not insist on the number."},
+    {"id": "q24", "right": ["photo 4"]},
+    {"id": "q25", "right": []},
+    {"id": "q26", "right": []},
+    {"id": "q27", "right": []},
+    {"id": "q28", "right": []},
+    {"id": "q29", "right": []},
+    {"id": "q30", "right": []}
+  ]
+}
