@@ -14,6 +14,7 @@ from app.rag.search import (
     RESULTS_PER_VISA,
     Embedder,
     choose_best,
+    complete_lists,
     search,
     similarity,
 )
@@ -46,6 +47,8 @@ class SearchReport(BaseModel):
     # The visas that the question is about.
     visas: list[str]
     results: list[RankedChunk]
+    # The other parts of a cut list. A model that writes an answer receives them too.
+    added_parts: list[Chunk]
     # Chunks about another visa, the closest first. The search never looked at them.
     other_visas: list[HiddenChunk]
     # What is wrong with the visa label of a document, if anything.
@@ -72,7 +75,8 @@ def explain_search(
     # Ask for every chunk, to also see what came just after the ones that are returned.
     everything = len(index.entries)
     found = search(question, recorder, index, everything, visas) if everything else []
-    returned = {_key(item.chunk) for item in choose_best(found, visas)}
+    best = choose_best(found, visas)
+    returned = {_key(item.chunk) for item in best}
     results = [
         RankedChunk(
             rank=rank,
@@ -114,6 +118,7 @@ def explain_search(
         total_chunks=len(index.entries),
         visas=sorted(visas),
         results=results,
+        added_parts=[text.chunk for text in complete_lists(best, index) if text.score is None],
         other_visas=sorted(other_visas, key=lambda hidden: hidden.score, reverse=True),
         label_problems=[
             f"{source}: {problem}."

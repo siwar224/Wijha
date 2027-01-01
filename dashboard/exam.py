@@ -33,13 +33,13 @@ from scripts.build_index import INDEX
 
 EXAM = INDEX.with_name("answer_exam.json")
 POINTS = INDEX.with_name("answer_exam_points.json")
-# One question is about 3,000 tokens, and Groq gives 8,000 per minute.
-SECONDS_BETWEEN = 23
+# One question is about 4,500 tokens, and Groq gives 8,000 per minute.
+SECONDS_BETWEEN = 35
 # What stays free today for siwar's own tests.
 RESERVED_TOKENS = 25_000
 RESERVED_REQUESTS = 10
 # The most one question can use: two requests, if the first answer fails the checks.
-MOST_TOKENS = 7_000
+MOST_TOKENS = 13_000
 MOST_REQUESTS = 2
 
 

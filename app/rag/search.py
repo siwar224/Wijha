@@ -6,6 +6,7 @@ chooses the chunks.
 """
 
 import math
+import re
 from typing import Protocol
 
 from pydantic import BaseModel
@@ -36,6 +37,14 @@ class SearchResult(BaseModel):
     # Close to 1: nearly the same meaning. It compares chunks for one question. It does
     # not prove that the chunk answers the question.
     score: float
+
+
+class GivenText(BaseModel):
+    """A chunk that the model which writes the answer receives."""
+
+    chunk: Chunk
+    # None for a part of a list that came only because the search found another part.
+    score: float | None
 
 
 def similarity(a: Vector, b: Vector) -> float:
@@ -89,6 +98,45 @@ def choose_best(found: list[SearchResult], visas: set[str]) -> list[SearchResult
         places = [place for place, item in enumerate(found) if is_for(item.chunk.source, {visa})]
         chosen.update(places[:RESULTS_PER_VISA])
     return [found[place] for place in sorted(chosen)]
+
+
+# The first line of a chunk says "(part 1 of 3)" when a long list had to be cut.
+PART = re.compile(r"^(.*) \(part \d+ of (\d+)\)$")
+
+
+def complete_lists(found: list[SearchResult], index: Index) -> list[GivenText]:
+    """Add the missing parts of every cut list, in order, at the place of its best part.
+
+    A model that receives only some of the parts takes them for the whole list.
+    """
+    scores = {(item.chunk.source, item.chunk.number): item.score for item in found}
+    texts: list[GivenText] = []
+    # The lists already given, each with its language.
+    given: dict[tuple[str, str, str], str | None] = {}
+    for item in found:
+        wanted = _find_list(item.chunk)
+        if wanted is None:
+            texts.append(GivenText(chunk=item.chunk, score=item.score))
+            continue
+        # The same document with the same number of parts, in another language: a translation.
+        translated = any(
+            (source, parts) == (wanted[0], wanted[2]) and language != item.chunk.language
+            for (source, _, parts), language in given.items()
+        )
+        if wanted in given or translated:
+            continue
+        given[wanted] = item.chunk.language
+        for entry in index.entries:
+            if _find_list(entry.chunk) == wanted:
+                score = scores.get((entry.chunk.source, entry.chunk.number))
+                texts.append(GivenText(chunk=entry.chunk, score=score))
+    return texts
+
+
+def _find_list(chunk: Chunk) -> tuple[str, str, str] | None:
+    """The cut list that this chunk is a part of: its document, title and number of parts."""
+    part = PART.match(chunk.text.split("\n", 1)[0])
+    return (chunk.source, part[1], part[2]) if part else None
 
 
 def _is_translation(a: Entry, b: Entry) -> bool:

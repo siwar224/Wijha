@@ -48,7 +48,7 @@ showPage(async () => {
 
   return [
     crumbs(["Models generation"], [model.name]),
-    heading(model.name, model.active ? `Ask a question. The search finds ${report.texts} texts, or ${report.texts_per_visa} for each visa if the question is about both, and this model writes the answer from them.` : "This model is turned off. Its page stays for the report."),
+    heading(model.name, model.active ? `Ask a question. The search finds ${report.texts} texts, or ${report.texts_per_visa} for each visa if the question is about both, adds the missing parts of a cut list, and this model writes the answer from them.` : "This model is turned off. Its page stays for the report."),
     notice(model.choice === "chosen" ? "info" : "", h("strong", {}, `${CHOICES[model.choice]}. `), model.choice_note),
     model.active && report.missing_keys.length > 0 && notice("bad", `To use this model, add ${report.missing_keys.join(" and ")} to the .env file, then restart the dashboard.`),
     model.active && h("form", { class: "card ask", onsubmit: ask },
@@ -168,7 +168,7 @@ function show({ visa_step: step, answer: written, context, usage }) {
     h("details", { class: "card" }, h("summary", {}, `The ${context.length} texts that the model received`),
       h("p", { class: "muted small" }, "The model reads them without the names of the pictures, and with \"307,000 TND\" written as \"307 TND\", because a dinar has three decimals."),
       h("div", { class: "context" }, context.map((found, index) => h("article", {},
-        h("header", {}, h("h3", { dir: "auto" }, `${index + 1}. ${found.chunk.title || "No title"}`), score(found.score)),
+        h("header", {}, h("h3", { dir: "auto" }, `${index + 1}. ${found.chunk.title || "No title"}`), found.score === null ? h("span", { class: "muted small" }, "Added to complete a list") : score(found.score)),
         h("div", { class: "text", tabindex: "0", role: "region", "aria-label": `Text ${index + 1}` }, found.chunk.text),
         h("p", { class: "small muted" }, `${found.chunk.source}, chunk ${found.chunk.number}`))))),
   ].filter(Boolean);

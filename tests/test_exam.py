@@ -97,7 +97,7 @@ def test_only_the_points_of_the_scale_are_accepted():
 
 @pytest.mark.parametrize(
     ("tokens", "requests", "expected"),
-    [(32_000, 12, True), (31_999, 50, False), (90_000, 11, False), (None, None, True)],
+    [(38_000, 12, True), (37_999, 50, False), (90_000, 11, False), (None, None, True)],
 )
 def test_the_exam_keeps_a_part_of_the_limit_free(tokens, requests, expected):
     assert exams.has_room(tokens, requests) is expected

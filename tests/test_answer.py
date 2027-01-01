@@ -6,21 +6,14 @@ import pytest
 from app.config import Settings
 from app.llm.hosted import create_hosted_client
 from app.rag.schemas import Chunk
-from dashboard.answer import (
-    LIST_CUT,
-    NOT_FOUND,
-    NOT_SETTLED,
-    PROMPT_FILE,
-    ModelAnswer,
-    write_answer,
-)
+from dashboard.answer import NOT_FOUND, NOT_SETTLED, PROMPT_FILE, ModelAnswer, write_answer
 
 FEES = """Fees
 
 Adults | 90 € | 307,000 TND
 Aged 6 to 12 | 45 € | 153,500 TND
 Aged 0 to 6 | 0 € | 0,000 TND
-Cover of €30,000. Not correct: a hat [image: page-01-example-1.jpg]"""
+Cover of €30,000, blocked: € € 10.179,85. Not correct: a hat [image: page-01-example-1.jpg]"""
 CHUNKS = [
     Chunk(source="hours.html", number=1, title="Hours", text="Open de 9h à 12h"),
     Chunk(source="fees.html", number=2, title="Fees", text=FEES),
@@ -33,7 +26,7 @@ def reply(**changes):
     return json.dumps(values | changes)
 
 
-def ask(*replies, question="What is the price of it?", chunks=CHUNKS, **options):
+def ask(*replies, question="What is the price of it?", chunks=CHUNKS):
     """Give the simulated replies one by one. Also returns the requests that were sent."""
     sent, waiting = [], list(replies)
 
@@ -45,7 +38,7 @@ def ask(*replies, question="What is the price of it?", chunks=CHUNKS, **options)
 
     settings = Settings(_env_file=None, groq_api_key="not-a-real-key")
     client = create_hosted_client(settings, httpx.MockTransport(handler))
-    return write_answer(client, question, chunks, **options), sent
+    return write_answer(client, question, chunks), sent
 
 
 def test_the_answer_comes_with_its_source():
@@ -64,6 +57,7 @@ def test_the_model_reads_dinars_without_the_three_decimals():
     assert "153.5 TND" in request["content"]
     assert "| 0 TND" in request["content"]
     assert "€30,000" in request["content"]
+    assert "blocked: € 10.179,85" in request["content"]
     assert "[image" not in request["content"]
 
 
@@ -139,6 +133,8 @@ LISTS = [
     [
         ("1) a photo ...;\n2) 15 months;", True),
         ("1) a photo … 2) 15 months ...", True),
+        # The end of a line that was left out does not count.
+        ("1) a photo ...,\n2) 15 months.", True),
         ("1) a photo ...;\n2) 16 months;", False),
         ("1) a picture ...;\n2) 15 months;", False),
         # Another order, or parts of two documents.
@@ -152,36 +148,6 @@ def test_each_part_of_a_shortened_quote_is_checked(quote, accepted):
     answer, _ = ask(made, made, chunks=LISTS)
 
     assert answer.status == ("answered" if accepted else "unverified")
-
-
-def list_part(number, text, source="study.pdf"):
-    title = f"Study visa (part {number} of 2)"
-    return Chunk(source=source, number=number, title="Study visa", text=f"{title}\n\n{text}")
-
-
-PART_1, PART_2 = list_part(1, "1) a form;\n2) a passport;"), list_part(2, "3) a photo;")
-
-
-@pytest.mark.parametrize(
-    ("quotes", "chunks", "compares", "warned"),
-    [
-        (["1) a form;", "2) a passport;"], [PART_1], False, True),
-        (["1) a form;\n2) a passport;"], [PART_1], False, True),
-        (["1) a form;", "2) a passport;"], [PART_1, PART_2], False, False),
-        # The second part of another document does not complete this list.
-        (["1) a form;", "2) a passport;"], [PART_1, list_part(2, "x", "other.pdf")], False, True),
-        # One quote is a single fact, except when two visas are compared.
-        (["2) a passport;"], [PART_1], False, False),
-        (["2) a passport;"], [PART_1], True, True),
-        (["Adults | 90 €"], [*CHUNKS, PART_1], True, False),
-    ],
-)
-def test_the_customer_is_told_when_a_list_is_cut(quotes, chunks, compares, warned):
-    good = reply(evidence=quotes, text="A form and a passport.")
-    answer, _ = ask(good, chunks=chunks, compares_visas=compares)
-
-    assert answer.status == "answered"
-    assert answer.text.endswith(LIST_CUT["en"]) == warned
 
 
 def test_json_between_code_marks_is_accepted():
@@ -223,7 +189,7 @@ def test_the_examples_of_the_prompt_follow_the_schema():
     lines = PROMPT_FILE.read_text("utf-8").splitlines()
     examples = [json.loads(line) for line in lines if line.startswith('{"')]
 
-    assert len(examples) == 4
+    assert len(examples) == 5
     for example in examples:
         ModelAnswer(**example)
         assert list(example) == list(ModelAnswer.model_fields) == sorted(example)

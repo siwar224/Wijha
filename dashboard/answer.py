@@ -12,7 +12,6 @@ It is only used by the dashboard, to compare models. The customer page does not 
 
 import re
 import time
-from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
@@ -40,17 +39,6 @@ NOT_SETTLED: dict[Language, str] = {
     "en": "The documents do not fully settle this. Please contact the visa office.",
     "ar": "الوثائق لا تحسم هذه المسألة بالكامل. يُرجى الاتصال بمكتب التأشيرات.",
 }
-# A long list is cut into chunks, and the search does not always find all of them.
-LIST_CUT: dict[Language, str] = {
-    "fr": "Une liste du document officiel est plus longue que la partie lue ici : il peut donc "
-    "manquer des papiers. Veuillez vérifier la liste complète auprès du bureau des visas.",
-    "en": "One list in the official document is longer than the part read here, so some papers "
-    "may be missing. Please check the full list with the visa office.",
-    "ar": "إحدى القوائم في الوثيقة الرسمية أطول من الجزء المقروء هنا، لذلك قد تنقص بعض الأوراق. "
-    "يُرجى التحقق من القائمة الكاملة لدى مكتب التأشيرات.",
-}
-
-
 class ModelAnswer(BaseModel):
     """What the model must give.
 
@@ -88,12 +76,8 @@ def write_answer(
     question: str,
     chunks: list[Chunk],
     sleep: Callable[[float], None] = time.sleep,
-    compares_visas: bool = False,
 ) -> Answer:
     """Answer from these chunks only, or send the customer to the visa office.
-
-    "compares_visas" is for a question about two visas: one quote from a cut list is then
-    enough to warn the customer.
 
     Raises LLMError if the model cannot be reached.
     """
@@ -125,10 +109,7 @@ def write_answer(
             text = found.text.strip()
             if found.status == "incomplete":
                 text += "\n\n" + NOT_SETTLED[language]
-            sources = _find_sources(found.evidence, chunks, texts)
-            if _uses_a_cut_list(sources, chunks, 1 if compares_visas else 2):
-                text += "\n\n" + LIST_CUT[language]
-            return finish(found.status, text, sources)
+            return finish(found.status, text, _find_sources(found.evidence, chunks, texts))
         correction = _build_correction(problems)
 
     return finish("unverified" if texts else "not_found", NOT_FOUND[language or "en"], [])
@@ -139,6 +120,8 @@ def write_answer(
 # "307,000 TND" is 307 dinars: a dinar has three decimals. Most readers, and models,
 # would understand 307 thousand.
 DINARS = re.compile(r"\b(\d+),(\d{3})(?=\s*TND\b)")
+# A typing mistake of a document, "€ € 10.179,85". Models correct it, so their quote differs.
+REPEATED_EURO = re.compile(r"€(?:\s*€)+")
 # The name of a picture means nothing to a customer.
 IMAGE = re.compile(r" ?\[image: [^\]]*\]")
 
@@ -148,7 +131,7 @@ def _prepare(text: str) -> str:
         decimals = match[2].rstrip("0")
         return f"{match[1]}.{decimals}" if decimals else match[1]
 
-    return DINARS.sub(shorten, IMAGE.sub("", text))
+    return DINARS.sub(shorten, REPEATED_EURO.sub("€", IMAGE.sub("", text)))
 
 
 def _build_request(question: str, texts: list[str], language: Language | None) -> str:
@@ -202,40 +185,13 @@ def _find_sources(quotes: list[str], chunks: list[Chunk], texts: list[str]) -> l
     return [Source(chunk=chunks[place], quotes=by_chunk[place]) for place in sorted(by_chunk)]
 
 
-# The first line of a chunk says "(part 1 of 3)" when the document had to be cut there.
-PART = re.compile(r"^(.*) \(part \d+ of (\d+)\)$")
-
-
-def _uses_a_cut_list(sources: list[Source], chunks: list[Chunk], quotes: int) -> bool:
-    """True if the answer quotes this many lines of a cut list and the model did not get all of it.
-
-    One line can be a single fact, such as how long a passport must be valid. Then the rest
-    of the list does not matter.
-    """
-
-    def find_list(chunk: Chunk) -> tuple[str, str, str] | None:
-        part = PART.match(chunk.text.split("\n", 1)[0])
-        return (chunk.source, part[1], part[2]) if part else None
-
-    given = Counter(find_list(chunk) for chunk in chunks)
-    quoted: Counter = Counter()
-    for source in sources:
-        # Some models put several lines of a list in one quote.
-        lines = sum(len(quote.splitlines()) for quote in source.quotes)
-        quoted[find_list(source.chunk)] += lines
-    return any(
-        found and given[found] < int(found[2]) and lines >= quotes
-        for found, lines in quoted.items()
-    )
-
-
 def _find_text(quote: str, texts: list[str]) -> int | None:
     """The place of the first text that contains the quote, or None.
 
     A model can shorten a long quote with "...". Then every part must be in the same text,
     word for word and in the same order.
     """
-    parts = [part.strip() for part in re.split(r"\.{3,}|…", _simplify(quote))]
+    parts = [part.strip(" .,;:") for part in re.split(r"\.{3,}|…", _simplify(quote))]
     # Nothing but punctuation proves nothing.
     parts = [part for part in parts if re.search(r"\w", part)]
     if not parts:

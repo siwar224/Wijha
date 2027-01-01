@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from app.config import Settings
 from app.llm.base import LLMError, LLMRateLimited, LLMRejected, LLMTimeout
 from app.rag.embeddings import MODEL, CloudflareEmbedder
-from app.rag.search import RESULTS, RESULTS_PER_VISA, SearchResult, choose_best, search
+from app.rag.search import RESULTS, RESULTS_PER_VISA, GivenText, choose_best, complete_lists, search
 from app.rag.store import IndexNotReady, load_index
 from dashboard.answer import Answer, write_answer
 from dashboard.api import (
@@ -150,7 +150,7 @@ class WrittenAnswer(BaseModel):
     visa_step: VisaStep
     answer: Answer
     # The texts that the model received, in order.
-    context: list[SearchResult]
+    context: list[GivenText]
     usage: CountedEntry
 
 
@@ -176,7 +176,7 @@ def create_answer(
         visas = set(step.visas)
         # The whole ranking, so that each visa can have its own best texts.
         found = search(request.question, embedder, index, len(index.entries), visas)
-        context = choose_best(found, visas)
+        context = complete_lists(choose_best(found, visas), index)
     except IndexNotReady as error:
         raise HTTPException(503, str(error)) from None
     except LLMError as error:
@@ -188,12 +188,7 @@ def create_answer(
     client = create_client(model, settings, recorder)
     result = "failed"
     try:
-        answer = write_answer(
-            client,
-            request.question,
-            [item.chunk for item in context],
-            compares_visas=len(visas) > 1,
-        )
+        answer = write_answer(client, request.question, [item.chunk for item in context])
         result = answer.status
     except LLMError as error:
         raise HTTPException(

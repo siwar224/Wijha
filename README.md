@@ -278,7 +278,7 @@ Then open http://127.0.0.1:8002. It is only for developers: it can only be reach
 
 Each document has a visa label, such as tourist or study, in `app/rag/visas.py`. The search finds the visa in the question and skips the documents about another one. A question without a visa counts as tourist. On the Retrieval and "Models generation" pages, an LLM (Qwen on Groq) reads the question first and answers study, tourist, both or not clear. If that call fails, the words of the question decide, as they always do in the evaluations. The index script and the dashboard warn about a document without a label.
 
-Under "Models generation", one page for each of three models writes an answer from the 5 texts that the search finds, or 4 for each visa if the question is about both, and counts its questions, tokens and estimated cost. Each question goes to Groq to find its visa, to Cloudflare for the search, then to Groq or Cloudflare with the texts. Only the numbers are saved, in `index/model_usage.jsonl`, never the question or the answer. The customer app does not use these answers.
+Under "Models generation", one page for each of three models writes an answer from the 5 texts that the search finds, or 4 for each visa if the question is about both, with every part of a list that was cut, and counts its questions, tokens and estimated cost. Each question goes to Groq to find its visa, to Cloudflare for the search, then to Groq or Cloudflare with the texts. Only the numbers are saved, in `index/model_usage.jsonl`, never the question or the answer. The customer app does not use these answers.
 
 ## Project structure
 
