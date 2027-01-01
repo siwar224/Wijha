@@ -50,16 +50,23 @@ class Block:
 
 def find_blocks(pages: list[Page]) -> list[Block]:
     blocks: list[Block] = []
+    lines = [line.strip() for page in pages for line in page.text.split("\n")]
+    # One title can be only the name of the page. From two, the author marks the titles,
+    # and a guess would only add wrong ones, such as an address.
+    guess = sum(bool(HEADING.fullmatch(line)) for line in lines) < 2
     for page in pages:
-        for block in page_blocks(page):
+        for block in page_blocks(page, guess):
             add_block(blocks, block)
     blocks = keep_lonely_titles(blocks)
     set_languages(blocks)
     return attach_intros(blocks)
 
 
-def page_blocks(page: Page) -> list[Block]:
-    """One block per line. add_block then joins the points of a list, and so on."""
+def page_blocks(page: Page, guess: bool = True) -> list[Block]:
+    """One block per line. add_block then joins the points of a list, and so on.
+
+    guess: look for titles that are not marked.
+    """
     pictures = {example.line: example for example in page.examples}
     lines = [line.strip() for line in page.text.split("\n") if line.strip()]
 
@@ -88,7 +95,7 @@ def page_blocks(page: Page) -> list[Block]:
         else:
             above = lines[index - 1] if index else ""
             below = lines[index + 1] if index + 1 < len(lines) else ""
-            if below not in pictures and is_title(above, text, below):
+            if guess and below not in pictures and is_title(above, text, below):
                 blocks.append(Block("title", [line], level=GUESSED_LEVEL))
             else:
                 blocks.append(Block("paragraph", [line]))

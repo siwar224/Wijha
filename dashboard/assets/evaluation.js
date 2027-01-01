@@ -25,7 +25,7 @@ const build = async () => {
   return [
     crumbs(["Evaluation"]),
     heading("Evaluation", "How often the search finds the right chunk, measured with two sets of questions."),
-    ...(await groundTruth(measures)),
+    ...(await groundTruth(measures, beforeAfter, () => showPage(build))),
     h("div", { class: "top" },
       h("div", {}, h("h2", {}, `First test: ${questions.length} questions`), h("p", {}, "Used while the search was being built, so it is less strict. A run sends the questions to Cloudflare.")),
       h("div", { class: "actions" }, button)),
@@ -73,7 +73,7 @@ function measures(rows) {
 }
 
 /** The last two versions of the chunks side by side, and the questions that moved. */
-function beforeAfter({ runs, changes }) {
+function beforeAfter({ runs, changes }, link = questionLink) {
   if (runs.length < 2) return null;
   const [before, after] = runs.slice(-2);
   const better = changes.filter((item) => rank(item.after) < rank(item.before));
@@ -88,16 +88,18 @@ function beforeAfter({ runs, changes }) {
     h("div", { class: "foot" },
       h("p", { class: "muted small" }, `Before: ${day(before.ran_on)}, ${count(before.chunks, "chunk")}. After: ${day(after.ran_on)}, ${count(after.chunks, "chunk")}.`),
       h("div", { class: "columns" },
-        moved(`Better: ${count(better.length, "question")}`, better), moved(`Worse: ${count(changes.length - better.length, "question")}`, changes.filter((item) => !better.includes(item))))));
+        moved(`Better: ${count(better.length, "question")}`, better, link), moved(`Worse: ${count(changes.length - better.length, "question")}`, changes.filter((item) => !better.includes(item)), link))));
 }
 
 const rank = (position) => position ?? Infinity;
 const day = (text) => new Date(`${text}T12:00`).toLocaleDateString("en-GB", { dateStyle: "medium" });
 const place = (position) => position ? `position ${position}` : "not found";
 
-function moved(title, items) {
+const questionLink = (item) => h("a", { href: `/evaluation/${item.id}`, dir: "auto" }, item.question);
+
+function moved(title, items, link) {
   return h("div", {}, h("h3", {}, title), items.length ? h("ul", { class: "moved" }, items.map((item) => h("li", {},
-    h("a", { href: `/evaluation/${item.id}`, dir: "auto" }, item.question),
+    link(item),
     h("span", { class: "muted small" }, `${item.id}: ${place(item.before)}, then ${place(item.after)}`)))) : h("p", { class: "muted" }, "None"));
 }
 

@@ -200,7 +200,6 @@ export function pages({ first_page: first, last_page: last }) {
 }
 
 export function kind(view) {
-  if (view.kind === "point") return `Point ${view.position} of ${view.of}`;
   if (view.kind === "part") return `Part ${view.position} of ${view.of}`;
   return "Whole section";
 }

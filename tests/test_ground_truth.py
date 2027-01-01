@@ -7,7 +7,17 @@ import pytest
 from app.rag.embeddings import MODEL
 from app.rag.schemas import Chunk
 from app.rag.store import save_index
-from evals.run_ground_truth import build_report, check, load_truth, run, sha256, summarize
+from evals.run_ground_truth import (
+    TruthFiles,
+    build_report,
+    check,
+    compare,
+    load_truth,
+    run,
+    save,
+    sha256,
+    summarize,
+)
 from evals.run_search import LabelsOutdated
 
 
@@ -48,7 +58,7 @@ def files(tmp_path):
         ]
         index, truth = tmp_path / "index.json", tmp_path / "truth.json"
         save_index(chunks, [[1.0, n / 10] for n in range(1, 6)], MODEL, index)
-        content = {"collection": {"index_sha256": sha256(index)}, "questions": questions}
+        content = {"collection": {"chunks": 5, "index_sha256": sha256(index)}, "questions": questions}
         truth.write_text(json.dumps(content), encoding="utf-8")
         return truth, index
 
@@ -101,6 +111,26 @@ def test_another_index_stops_the_run(files):
 
     with pytest.raises(LabelsOutdated):
         run(FakeEmbedder(), truth, index)
+
+
+def test_running_twice_keeps_the_run_before_the_change(files, tmp_path):
+    truth, index = files(
+        question("a", right=[1]), question("b", right=[2]), question("c", answerable_from_chunks="no")
+    )
+    saved = TruthFiles.in_folder(truth, tmp_path)
+    old = run(FakeEmbedder(), truth, index).model_copy(update={"chunks_fingerprint": "old"})
+    save(old, saved)
+    assert compare(saved) is None
+
+    # After the change, b is found first and c has an answer.
+    files(question("a", right=[1]), question("b", right=[1]), question("c", right=[1]))
+    for _ in range(2):
+        save(run(FakeEmbedder(), truth, index), saved)
+    comparison = compare(saved)
+
+    assert [view.all.hit_1 for view in comparison.runs] == [1, 2]
+    assert [view.all.questions for view in comparison.runs] == [2, 2]
+    assert [(c.id, c.before, c.after) for c in comparison.changes] == [("b", 2, 1)]
 
 
 def test_the_report_has_no_text_of_the_questions(files):

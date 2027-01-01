@@ -12,7 +12,7 @@ The questions are sent to Cloudflare, which makes their vectors.
 import argparse
 import hashlib
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
@@ -40,8 +40,33 @@ from scripts.parse_documents import ROOT
 from scripts.try_embeddings import explain
 
 TRUTH_FILE = ROOT / "ground_truth" / "ground_truth.json"
+# What a search result depends on, apart from the chunks.
+SEARCH_CODE = [ROOT / "app" / "rag" / name for name in ("search.py", "language.py")]
+
+
+class TruthFiles(BaseModel):
+    truth: Path
+    # The last run, with a copy of the questions and labels it used: the chunk IDs change
+    # when the chunks do, so old scores need the old labels.
+    run: Path
+    used: Path
+    # The same for the last run made with other chunks or another search.
+    previous_run: Path
+    previous_used: Path
+
+    @classmethod
+    def in_folder(cls, truth: Path, folder: Path) -> "TruthFiles":
+        return cls(
+            truth=truth,
+            run=folder / "ground_truth_run.json",
+            used=folder / "ground_truth_used.json",
+            previous_run=folder / "ground_truth_previous_run.json",
+            previous_used=folder / "ground_truth_previous_used.json",
+        )
+
+
 # Next to the index, in a folder that Git ignores.
-RUN_FILE = INDEX.with_name("ground_truth_run.json")
+FILES = TruthFiles.in_folder(TRUTH_FILE, INDEX.parent)
 
 
 class Fact(BaseModel):
@@ -84,6 +109,7 @@ class TruthQuestion(BaseModel):
 
 
 class Collection(BaseModel):
+    chunks: int
     index_sha256: str
 
 
@@ -100,6 +126,8 @@ class TruthRun(BaseModel):
     chunks_fingerprint: str
     # To see later if the questions or the labels changed after the run.
     truth_sha256: str
+    # None for the first run, made before this was saved.
+    search_sha256: str | None = None
     # Question ID -> every chunk with its score, the best first.
     found: dict[str, list[tuple[str, float]]]
 
@@ -161,8 +189,31 @@ class Checked:
         return "in_top" if self.position and self.position <= RESULTS else "missed"
 
 
-def sha256(file: Path) -> str:
-    return hashlib.sha256(file.read_bytes()).hexdigest()
+class RunView(BaseModel):
+    ran_on: date
+    chunks: int
+    # Which questions are compared.
+    change: str
+    all: Score
+    languages: dict[str, Score]
+
+
+class Change(BaseModel):
+    id: str
+    question: str
+    before: int | None
+    after: int | None
+
+
+class Comparison(BaseModel):
+    """The last two versions, on the questions that both can answer."""
+
+    runs: list[RunView]
+    changes: list[Change]
+
+
+def sha256(*files: Path) -> str:
+    return hashlib.sha256(b"".join(file.read_bytes() for file in files)).hexdigest()
 
 
 def load_truth(file: Path = TRUTH_FILE) -> Truth:
@@ -203,11 +254,66 @@ def run(embedder: Embedder, truth_file: Path, index_file: Path) -> TruthRun:
         model=index.model,
         chunks_fingerprint=labels.chunks_fingerprint,
         truth_sha256=sha256(truth_file),
+        search_sha256=sha256(*SEARCH_CODE),
         found={
             result.question.id: [(_chunk_id(name), score) for name, score in result.found]
             for result in results
         },
     )
+
+
+def save(done: TruthRun, files: TruthFiles) -> None:
+    """Replace the last run. It becomes the previous one if the chunks or the search changed
+    since, so running twice never erases what "before" was."""
+    if files.run.is_file() and files.used.is_file():
+        last = TruthRun.model_validate_json(files.run.read_text(encoding="utf-8"))
+        version = (last.model, last.chunks_fingerprint, last.search_sha256)
+        if version != (done.model, done.chunks_fingerprint, done.search_sha256):
+            files.previous_used.write_bytes(files.used.read_bytes())
+            files.previous_run.write_bytes(files.run.read_bytes())
+    files.used.write_bytes(files.truth.read_bytes())
+    files.run.write_text(done.model_dump_json(), encoding="utf-8")
+
+
+def compare(files: TruthFiles) -> Comparison | None:
+    """None if there is no previous run."""
+    if not files.previous_run.is_file() or not files.run.is_file():
+        return None
+    versions = []
+    for run_file, used_file in [
+        (files.previous_run, files.previous_used),
+        (files.run, files.used),
+    ]:
+        truth = load_truth(used_file)
+        done = TruthRun.model_validate_json(run_file.read_text(encoding="utf-8"))
+        found = {i.question.id: i for i in check(truth, done) if i.question.group == "searchable"}
+        versions.append((truth, done, found))
+
+    before, after = versions[0][2], versions[1][2]
+    shared = [id for id in after if id in before]
+    runs = []
+    for truth, done, found in versions:
+        summary = summarize([found[id] for id in shared])
+        runs.append(
+            RunView(
+                ran_on=done.ran_at.date(),
+                chunks=truth.collection.chunks,
+                change=f"Only the {len(shared)} questions that both versions can answer",
+                all=summary.all,
+                languages=summary.languages,
+            )
+        )
+    changes = [
+        Change(
+            id=id,
+            question=after[id].question.question,
+            before=before[id].position,
+            after=after[id].position,
+        )
+        for id in shared
+        if before[id].position != after[id].position
+    ]
+    return Comparison(runs=runs, changes=changes)
 
 
 def _chunk_id(name: str) -> str:
@@ -247,7 +353,9 @@ def _complete(items: list[Checked]) -> Complete:
     return Complete(questions=len(items), complete=sum(not item.missing for item in items))
 
 
-def build_report(checked: list[Checked], summary: Summary, run: TruthRun) -> str:
+def build_report(
+    checked: list[Checked], summary: Summary, run: TruthRun, comparison: Comparison | None = None
+) -> str:
     """Write the report in Markdown, without any text of the questions or the documents."""
     short = {file: name for name, file in load_labels().documents.items()}
 
@@ -317,6 +425,20 @@ def build_report(checked: list[Checked], summary: Summary, run: TruthRun) -> str
                 f"| {total - len(item.missing)} of {total} "
                 f"| {', '.join(map(name, item.question.right))} | {top(item)} |"
             )
+    if comparison:
+        lines += ["", "## Before and after", "", f"{comparison.runs[1].change}.", ""]
+        lines += ["| Version | Hit@1 | Hit@3 | MRR |", "| --- | --- | --- | --- |"]
+        for version in comparison.runs:
+            s = version.all
+            lines.append(
+                f"| {version.chunks} chunks | {rate(s.hit_1, s.questions)} "
+                f"| {rate(s.hit_3, s.questions)} | {s.mrr:.2f} |"
+            )
+        lines += ["", "| Question | Position before | Position after |", "| --- | --- | --- |"]
+        lines += [
+            f"| {c.id} | {c.before or 'not found'} | {c.after or 'not found'} |"
+            for c in comparison.changes
+        ]
     for title, group in [
         ("In the documents, but lost before the search", "not_in_chunks"),
         ("No answer in the documents", "no_answer"),
@@ -337,7 +459,7 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
 
     try:
-        done = run(CloudflareEmbedder(Settings()), TRUTH_FILE, INDEX)
+        done = run(CloudflareEmbedder(Settings()), FILES.truth, INDEX)
     except LLMError as error:
         print(f"STOPPED: {explain(error)}")
         return 1
@@ -345,9 +467,9 @@ def main() -> int:
         print(f"NOT STARTED: {error}")
         return 1
 
-    RUN_FILE.write_text(done.model_dump_json(), encoding="utf-8")
-    checked = check(load_truth(), done)
-    report = build_report(checked, summarize(checked), done)
+    save(done, FILES)
+    checked = check(load_truth(FILES.used), done)
+    report = build_report(checked, summarize(checked), done, compare(FILES))
     print(report)
     if arguments.report:
         arguments.report.write_text(report, encoding="utf-8")

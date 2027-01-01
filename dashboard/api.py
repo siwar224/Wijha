@@ -39,7 +39,7 @@ LAST_RUN = INDEX.with_name("search_run.json")
 # One line of scores for each version of the chunks. It has no text, so Git can keep it.
 HISTORY = LABELS_FILE.with_name("search_history.json")
 # The first line of a chunk can end with a note: "Title (part 2 of 3)".
-NOTE = re.compile(r"\((part|point) (\d+) of (\d+)\)$")
+NOTE = re.compile(r"\((part) (\d+) of (\d+)\)$")
 # The saved web pages are shown without their code, and cannot load anything.
 ORIGINAL_POLICY = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:"
 
@@ -294,7 +294,7 @@ class ChunkView(BaseModel):
     characters: int
     # For the embedding model. None if its tokenizer could not be loaded.
     tokens: int | None
-    # "whole", or "part" and "point" for a piece of a long text or list.
+    # "whole", or "part" for a piece of a long text or list.
     kind: str
     position: int | None
     of: int | None
@@ -304,7 +304,6 @@ class Strategy(BaseModel):
     rules: list[str]
     max_characters: int
     short_characters: int
-    long_list_points: int
 
 
 class ChunkingReport(BaseModel):
@@ -335,7 +334,6 @@ def read_strategy() -> Strategy:
         rules=[" ".join(rule.split()) for rule in rules],
         max_characters=chunking.MAX_CHARACTERS,
         short_characters=chunking.SHORT,
-        long_list_points=chunking.LONG_LIST,
     )
 
 

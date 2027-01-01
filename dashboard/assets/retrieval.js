@@ -97,7 +97,7 @@ function inspect(item, views, report) {
 
 // The same shape as the chunks of the Chunking page.
 function view(chunk, tokens, report) {
-  const note = chunk.text.split("\n", 1)[0].match(/\((part|point) (\d+) of (\d+)\)$/);
+  const note = chunk.text.split("\n", 1)[0].match(/\((part) (\d+) of (\d+)\)$/);
   const document_id = report.documents[chunk.source] ?? null;
   return { id: `${document_id ?? "removed"}-${chunk.number}`, document_id, chunk, characters: chunk.text.length, tokens, kind: note?.[1] ?? "whole", position: note?.[2], of: note?.[3] };
 }

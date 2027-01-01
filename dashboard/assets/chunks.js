@@ -25,7 +25,7 @@ showPage(async () => {
     ) : empty("No chunk to show", "This document gave no text to cut."),
     h("details", { class: "card" }, h("summary", {}, "How documents are cut: by structure"),
       h("ol", { class: "rules" }, strategy.rules.map((rule) => h("li", {}, rule))),
-      h("p", { class: "muted small" }, `A list counts as long from ${strategy.long_list_points} points, and a note as short up to ${strategy.short_characters} characters.`)),
+      h("p", { class: "muted small" }, `A note counts as short up to ${strategy.short_characters} characters.`)),
     chunks.length ? inspector(chunks, parsing.pages, strategy.max_characters) : null,
   ];
 });
@@ -33,7 +33,7 @@ showPage(async () => {
 function inspector(chunks, parsedPages, maximum) {
   const search = h("input", { type: "search", placeholder: "Search in the chunks", "aria-label": "Search in the chunks", oninput: update });
   const languages = choice("Every language", unique((view) => view.chunk.language ?? ""), (code) => language(code));
-  const kinds = choice("Every type", unique((view) => view.kind), (key) => ({ whole: "Whole sections", point: "Points of a list", part: "Parts" })[key]);
+  const kinds = choice("Every type", unique((view) => view.kind), (key) => ({ whole: "Whole sections", part: "Parts" })[key]);
   const numbers = parsedPages.map((page) => page.number).filter(Boolean);
   const pageChoice = choice("Every page", numbers, (number) => `Page ${number}`);
   pageChoice.hidden = !numbers.length;
@@ -69,7 +69,7 @@ function inspector(chunks, parsedPages, maximum) {
       h("button", { type: "button", onclick: () => select(view, true) },
         h("span", { class: "muted number" }, `#${chunk.number}`),
         h("strong", { dir: "auto" }, chunk.title || "No title"),
-        h("span", { class: "line preview", dir: "auto" }, preview(view)),
+        h("span", { class: "line preview", dir: "auto" }, body(view.chunk)),
         h("span", { class: "line muted small" }, [kind(view), pages(chunk), language(chunk.language), count(view.characters, "character"), view.tokens !== null && count(view.tokens, "token")].filter(Boolean).join(" · ")),
         h("span", { class: "line" }, meter(view.characters / maximum))));
   }
@@ -118,11 +118,6 @@ function inspector(chunks, parsedPages, maximum) {
 
 // The first line is the title, which is already shown above.
 const body = (chunk) => chunk.title ? chunk.text.slice(chunk.text.indexOf("\n")).trim() : chunk.text;
-// The points of a list all start with the same sentence, so show the point itself.
-const preview = (view) => {
-  const text = body(view.chunk);
-  return view.kind === "point" ? text.slice(Math.max(0, text.search(/^\d{1,2}[.)]\s/m))) : text;
-};
 const plain = (line) => line.replace(/^#+\s+/, "").trim();
 
 /** The extracted text of the same pages, with the lines of this chunk marked. */

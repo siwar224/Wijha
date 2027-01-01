@@ -21,7 +21,6 @@ showPage(async () => {
       card("Chunking", [
         ["Maximum size", `${strategy.max_characters} characters`],
         ["Short note", `Up to ${strategy.short_characters} characters`],
-        ["Long list", `From ${strategy.long_list_points} points`],
       ]),
       card("Documents", [
         ["Formats", settings.formats.join(", ")],

@@ -1,27 +1,42 @@
 // The part of the Evaluation page about the 50 checked questions.
 import { api, badge, count, date, facts, h, language, notice, openPanel, score, stat, stats } from "./common.js";
 
-const COMMAND = h("code", {}, "python -m evals.run_ground_truth");
 const TITLE = "Main test: the 50 checked questions";
 const percent = (share) => `${Math.round(share * 100)}%`;
 const rate = (hits, total) => total ? `${percent(hits / total)} (${hits} of ${total})` : "No question";
 
-/** measures: the table of scores of the other test, so that both look the same. */
-export async function groundTruth(measures) {
+/** measures and beforeAfter: the tables of the other test, so that both look the same. */
+export async function groundTruth(measures, beforeAfter, reload) {
+  const message = h("div", { role: "status" });
+  const button = h("button", { type: "button", class: "primary", onclick: run }, "Run again");
+  const top = (...text) => h("div", { class: "top" }, h("div", {}, h("h2", {}, TITLE), h("p", {}, text)), h("div", { class: "actions" }, button));
+
+  async function run() {
+    button.disabled = true;
+    message.replaceChildren(notice("info", "Searching the 50 questions…"));
+    try {
+      await api("/ground-truth/runs", { method: "POST" });
+      reload();
+    } catch (error) {
+      message.replaceChildren(notice("bad", error.message));
+      button.disabled = false;
+    }
+  }
+
   let report;
   try {
     report = await api("/ground-truth");
   } catch (error) {
     return [h("h2", {}, TITLE), notice("bad", `These results could not be loaded: ${error.message} If the dashboard was open before this part existed, stop it and start it again.`)];
   }
-  if (!report) return [h("h2", {}, TITLE), notice("info", "No result yet. To measure, run ", COMMAND, ".")];
+  if (!report) return [top("No result yet. A run sends the questions to Cloudflare."), message];
 
   const { all, hit_1_range: one, hit_3_range: three, every_question: every, several_facts: several, several_chunks: spread, languages, same_for_everybody: same } = report.summary;
   const range = ([low, high]) => `Probably between ${percent(low)} and ${percent(high)}`;
   const group = (verdict) => report.questions.filter((item) => item.verdict === verdict).length;
   return [
-    h("h2", {}, TITLE),
-    h("p", { class: "muted" }, `Written without looking at the search. Siwar reviewed every answer. The scores use the ${all.questions} questions that the chunks can answer.`),
+    top(`Written without looking at the search. Siwar reviewed every answer. The scores use the ${all.questions} questions that the chunks can answer. A run sends the questions to Cloudflare.`),
+    message,
     report.outdated && notice("", "The chunks changed after this run, so these scores are about the old ones."),
     report.edited && notice("", "The questions or the labels changed after this run."),
     stats(
@@ -39,11 +54,12 @@ export async function groundTruth(measures) {
       h("div", { class: "foot" }, facts([
         ["Questions with several facts, all found", rate(several.complete, several.questions)],
         ["Questions that need several chunks, all found", rate(spread.complete, spread.questions)],
-        ["Lost before the search", `${count(group("not_in_chunks"), "question")}: the answer is in the original document but in no chunk. The whole system fails here, not the order of the results.`],
+        ["Lost before the search", group("not_in_chunks") === 0 ? "None" : `${count(group("not_in_chunks"), "question")}: the answer is in the original document but in no chunk. The whole system fails here, not the order of the results.`],
         ["No answer in the documents", `${count(group("no_answer"), "question")}: the right reply is "I don't know". The search has no way to say it yet.`],
       ]))),
+    report.history && beforeAfter(report.history, ({ id, question }) =>
+      h("button", { type: "button", class: "link", dir: "auto", onclick: () => open(report.questions.find((item) => item.id === id)) }, question)),
     table(report.questions),
-    h("p", { class: "muted small" }, "To measure again after a change, run ", COMMAND, ". Do it rarely: this is the final check."),
   ];
 }
 
