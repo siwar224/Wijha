@@ -276,6 +276,8 @@ python -m dashboard.server
 
 Then open http://127.0.0.1:8002. It is only for developers: it can only be reached from your computer and is not in the Docker image. Searching and running the evaluation send the questions to Cloudflare. To count tokens, it downloads the tokenizer of BGE-M3 once (17 MB).
 
+Under "Models generation", one page for each of three models writes an answer from the 5 texts that the search finds, and counts its questions, tokens and estimated cost. Each question goes to Cloudflare for the search, then to Groq or Cloudflare with the texts. Only the numbers are saved, in `index/model_usage.jsonl`, never the question or the answer. The customer app does not use these answers.
+
 ## Project structure
 
 ```text

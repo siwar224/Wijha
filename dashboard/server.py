@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from dashboard import ground_truth
+from dashboard import exam, generation, ground_truth
 from dashboard.api import router
 from scripts.parse_documents import ROOT
 
@@ -34,6 +34,7 @@ ROUTES = {
     "/retrieval": "retrieval.html",
     "/evaluation": "evaluation.html",
     "/evaluation/{question_id}": "question.html",
+    "/models/{key}": "model.html",
     "/settings": "settings.html",
 }
 
@@ -42,6 +43,8 @@ app = FastAPI(title="Wijha RAG dashboard")
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
 app.include_router(router)
 app.include_router(ground_truth.router)
+app.include_router(generation.router)
+app.include_router(exam.router)
 
 
 @app.get("/", include_in_schema=False)

@@ -1,4 +1,4 @@
-import { api, badge, chunkFacts, chunkText, crumbs, empty, facts, h, heading, language, openPanel, pages, score, showPage } from "./common.js";
+import { api, badge, chunkFacts, chunkText, crumbs, empty, facts, h, heading, language, modelLinks, openPanel, pages, score, showPage } from "./common.js";
 import { MISSING, verdictBadge } from "./verdicts.js";
 
 const id = decodeURIComponent(location.pathname.split("/")[2]);
@@ -23,8 +23,7 @@ showPage(async () => {
         h("section", { class: "card" }, h("h2", {}, "Identified problems"), h("p", {}, problem(item))),
         h("section", { class: "card" }, h("h2", {}, "Evaluation feedback"), h("p", {}, item.debatable ?? "No note was written for this question."),
           item.debatable && h("p", { class: "muted small" }, "This label is debatable: someone else could choose differently.")))),
-    h("section", { class: "card" }, h("h2", {}, "Generated answer"), h("p", {}, badge("", "Not available")),
-      h("p", { class: "muted" }, "Wijha does not write answers from the documents yet.")),
+    h("section", { class: "card" }, h("h2", {}, "Generated answer"), h("p", { class: "muted" }, "The evaluation does not write answers. To ask this question to a model, choose one:"), modelLinks()),
     item.found.length ? h("section", { class: "card" }, h("h2", {}, "Retrieved chunks"),
       h("div", { class: "context" }, item.found.map(card)))
       : empty("No retrieved chunks yet", "Run the evaluation first.", h("a", { class: "button primary", href: "/evaluation" }, "Go to Evaluation")),

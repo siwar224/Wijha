@@ -1,4 +1,4 @@
-import { api, badge, chunkFacts, chunkText, count, crumbs, empty, facts, h, heading, kind, language, notice, openPanel, pages, score, showPage, tag } from "./common.js";
+import { api, chunkFacts, chunkText, count, crumbs, empty, facts, h, heading, kind, language, modelLinks, notice, openPanel, pages, score, showPage, tag } from "./common.js";
 
 const answer = h("div", { class: "columns", style: "grid-template-columns: minmax(0, 1fr)", "aria-live": "polite" });
 
@@ -49,8 +49,7 @@ function show(report) {
         h("div", { class: "text", tabindex: "0", role: "region", "aria-label": `Chunk in position ${item.rank}` }, item.chunk.text),
         h("p", { class: "small" }, h("button", { type: "button", class: "link", onclick: () => inspect(item, views, report) }, "Why this chunk?"), h("span", { class: "muted" }, ` ${item.chunk.source}, ${pages(item.chunk).toLowerCase()}`)))))),
     h("section", { class: "card" }, h("h2", {}, "Generated answer"),
-      h("p", {}, badge("", "Not available")),
-      h("p", { class: "muted" }, "Wijha does not write an answer from the retrieved chunks yet. The search stops at the context above.")),
+      h("p", { class: "muted" }, "This page only tests the search. To get an answer written from these chunks, choose a model:"), modelLinks()),
     ranking(views, report),
   ];
 }

@@ -45,6 +45,11 @@ a { color: var(--accent-dark); text-underline-offset: 3px; }
 .sidebar nav a:hover { color: var(--text); background: var(--background); }
 .sidebar nav a[aria-current] { color: var(--accent-dark); background: var(--accent-soft); }
 .sidebar nav a:last-child { margin-top: 14px; }
+.sidebar nav h2 { margin: 16px 10px 4px; color: var(--muted); font-size: 12.5px; font-weight: 500; }
+.sidebar nav .tag { margin-inline-start: auto; padding: 0 6px; font-size: 11.5px; }
+.sidebar nav a:has(.tag) { gap: 9px; padding-inline-end: 6px; white-space: nowrap; }
+.sidebar nav .off { opacity: 0.75; }
+.sidebar nav .off .tag { color: var(--muted); background: #f4f1ec; }
 .sidebar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 #menu { display: none; }
 
@@ -64,6 +69,9 @@ main > * { min-width: 0; }
 .card.flush { padding: 0; overflow: hidden; }
 .card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
 .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+
+.columns.one { grid-template-columns: minmax(0, 1fr); }
+.columns:empty { display: none; }
 
 /* ---------- Numbers ---------- */
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px; }
@@ -178,6 +186,8 @@ summary + * { margin-top: 12px; }
 .detail .content { padding: 14px 16px; background: #fdfcfa; border: 1px solid var(--line); border-radius: 10px; }
 .detail .origin { max-height: 380px; margin-bottom: 12px; overflow-y: auto; }
 #detail { position: sticky; top: 20px; max-height: calc(100dvh - 40px); overflow-y: auto; }
+blockquote { margin: 8px 0; padding-inline-start: 12px; border-inline-start: 3px solid var(--accent-line); }
+.answer { margin: 10px 0; font-size: 16.5px; }
 .context { display: grid; gap: 12px; }
 p + .context { margin-top: 12px; }
 .badge + p, p:has(> .badge) + p { margin-top: 8px; }

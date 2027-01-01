@@ -1,4 +1,5 @@
 import { api, badge, count, crumbs, date, empty, h, heading, language, notice, showPage, stat, stats } from "./common.js";
+import { exam } from "./exam.js";
 import { groundTruth } from "./ground-truth.js";
 import { MISSING, verdictBadge } from "./verdicts.js";
 
@@ -22,9 +23,11 @@ const build = async () => {
     }
   }
 
+  const written = await exam();
   return [
     crumbs(["Evaluation"]),
-    heading("Evaluation", "How often the search finds the right chunk, measured with two sets of questions."),
+    heading("Evaluation", "How good the written answers are, and how often the search finds the right chunk."),
+    ...written.parts,
     ...(await groundTruth(measures, beforeAfter, () => showPage(build))),
     h("div", { class: "top" },
       h("div", {}, h("h2", {}, `First test: ${questions.length} questions`), h("p", {}, "Used while the search was being built, so it is less strict. A run sends the questions to Cloudflare.")),
@@ -34,9 +37,9 @@ const build = async () => {
     summary ? scores(summary) : empty("No result yet", "Run the evaluation to measure the search with the labelled questions."),
     beforeAfter(history),
     table(questions, documents),
-    h("section", { class: "card" }, h("h2", {}, "Not measured yet"),
+    !written.scored && h("section", { class: "card" }, h("h2", {}, "Not measured yet"),
       h("div", { class: "tags" }, MISSING.map((name) => badge("", name))),
-      h("p", { class: "muted" }, "These need a generated answer, and Wijha does not write one yet. There is also no overall score: it would mix measures that do not exist.")),
+      h("p", { class: "muted" }, "These judge a written answer, and need a complete final exam. There is also no overall score: it would mix measures that do not exist.")),
     h("details", { class: "card" }, h("summary", {}, "How the questions were labelled"), h("p", {}, rule), h("p", { class: "muted small" }, `Labelled by: ${author}`)),
   ];
 };

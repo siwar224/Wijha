@@ -1,7 +1,7 @@
 """Run the search evaluation of evals/ and show its result question by question.
 
 The measures are the ones of evals/run_search.py. Nothing here judges an answer, because
-Wijha does not write answers from the documents yet.
+that is the work of dashboard/exam.py.
 """
 
 from datetime import UTC, date, datetime

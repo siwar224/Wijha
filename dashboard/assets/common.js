@@ -6,8 +6,11 @@ const ICONS = {
   chunking: "M4 4h16v6H4zM4 14h7v6H4zM15 14h5v6h-5z",
   retrieval: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4",
   evaluation: "M5 20v-7M12 20V5M19 20v-10",
+  model: "M5 5h14v11H10l-5 4z",
   settings: "M4 8h9M19 8h1M4 16h1M11 16h9M16 5.5v5M8 13.5v5",
 };
+// The same keys and choices as dashboard/models.py. A model that is off keeps its page.
+const MODELS = [["qwen", "Qwen 3.8 27B", ""], ["gpt-oss", "GPT-OSS 120B", "Chosen"], ["gemma", "Gemma 4 26B", "Off"]];
 const LANGUAGES = { fr: "French", en: "English", ar: "Arabic" };
 export const STATUS = {
   indexed: ["good", "Indexed", "The search uses this version of the document."],
@@ -62,15 +65,18 @@ function buildSidebar() {
     ["chunking", "Chunking", current ? `/documents/${current}/chunks` : "/chunking"],
     ["retrieval", "Retrieval", "/retrieval"],
     ["evaluation", "Evaluation", "/evaluation"],
-    ["settings", "Settings", "/settings"],
   ];
+  const link = ([key, label, href, here, state]) => h("a", { href, "aria-current": here && "page", class: state === "Off" && "off" }, icon(ICONS[key]), label, state && tag(state));
   const sidebar = h("aside", { class: "sidebar" },
     h("a", { class: "brand", href: "/documents" },
       h("img", { src: "/static/icon.png", alt: "" }),
       h("span", {}, "Wijha", h("small", {}, "RAG pipeline"))),
     h("button", { id: "menu", type: "button", "aria-expanded": "false", onclick: toggleMenu }, "Menu"),
-    h("nav", { "aria-label": "Main" }, links.map(([key, label, href]) =>
-      h("a", { href, "aria-current": key === section && "page" }, icon(ICONS[key]), label))));
+    h("nav", { "aria-label": "Main" },
+      links.map((item) => link([...item, item[0] === section])),
+      h("h2", {}, "Models generation"),
+      MODELS.map(([key, label, state]) => link(["model", label, `/models/${key}`, location.pathname === `/models/${key}`, state])),
+      link(["settings", "Settings", "/settings", section === "settings"])));
   document.body.prepend(sidebar);
 
   function toggleMenu(event) {
@@ -102,6 +108,9 @@ export function heading(title, text, ...actions) {
     h("div", {}, h("h1", {}, title), text && h("p", {}, text)),
     actions.length ? h("div", { class: "actions" }, actions) : null);
 }
+
+/** A link to each page that writes answers. */
+export const modelLinks = () => h("div", { class: "actions" }, MODELS.filter(([, , state]) => state !== "Off").map(([key, label]) => h("a", { class: "button", href: `/models/${key}` }, label)));
 
 /** Show the loading state, then what build returns, or the error with a way to try again. */
 export async function showPage(build) {
