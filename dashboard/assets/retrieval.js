@@ -35,13 +35,13 @@ showPage(async () => {
 });
 
 function show(report) {
-  const views = report.results.map((result) => ({ ...result, view: view(result.chunk, report) }));
+  const views = report.results.map((result, index) => ({ ...result, view: view(result.chunk, report.tokens[index], report) }));
   const returned = views.filter((item) => item.returned);
   if (!views.length) return [empty("The index is empty", "Add a document, then run python -m scripts.build_index.")];
   return [
     h("section", { class: "card" }, h("h2", {}, "User query"),
       h("p", { class: "text" }, report.question),
-      h("p", { class: "muted small" }, `Detected language: ${language(report.language)} · Compared with ${count(report.total_chunks, "chunk")} · Model: ${report.model}`)),
+      h("p", { class: "muted small" }, `Detected language: ${language(report.language)} ${report.question_tokens === null ? "" : `· ${count(report.question_tokens, "token")} `}· Compared with ${count(report.total_chunks, "chunk")} · Model: ${report.model}`)),
     h("section", { class: "card" }, h("h2", {}, "Retrieved context"),
       h("p", { class: "muted small" }, `The ${returned.length} chunks that the search gives back, in full.`),
       h("div", { class: "context" }, returned.map((item) => h("article", {},
@@ -78,7 +78,7 @@ function inspect(item, views, report) {
   const next = views[item.rank];
   const before = views[item.rank - 2];
   const why = [
-    `Its meaning is ${item.score.toFixed(3)} close to the question. The scale goes up to 1, and the order depends only on this number.`,
+    `Its similarity to the question is ${item.score.toFixed(3)}. The closest possible is 1, and the order depends only on this number.`,
     before && `It comes after chunk ${before.chunk.number} of ${before.chunk.source}, which has ${before.score.toFixed(3)}.`,
     next && `The next one has ${next.score.toFixed(3)}, a difference of ${(item.score - next.score).toFixed(3)}.`,
     item.returned ? `It is in the first ${report.limit}, so the search gives it back.` : `It is below the first ${report.limit}, so the search does not give it back.`,
@@ -96,8 +96,8 @@ function inspect(item, views, report) {
 }
 
 // The same shape as the chunks of the Chunking page.
-function view(chunk, report) {
+function view(chunk, tokens, report) {
   const note = chunk.text.split("\n", 1)[0].match(/\((part|point) (\d+) of (\d+)\)$/);
   const document_id = report.documents[chunk.source] ?? null;
-  return { id: `${document_id ?? "removed"}-${chunk.number}`, document_id, chunk, characters: chunk.text.length, kind: note?.[1] ?? "whole", position: note?.[2], of: note?.[3] };
+  return { id: `${document_id ?? "removed"}-${chunk.number}`, document_id, chunk, characters: chunk.text.length, tokens, kind: note?.[1] ?? "whole", position: note?.[2], of: note?.[3] };
 }

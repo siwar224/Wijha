@@ -1,3 +1,4 @@
+import json
 import logging
 import math
 from urllib.parse import quote
@@ -11,9 +12,12 @@ from app.rag.embeddings import MODEL
 from app.rag.loaders import load_document
 from app.rag.schemas import Chunk
 from app.rag.store import save_index
-from dashboard import api, evaluation
+from dashboard import api, evaluation, ground_truth
 from dashboard.documents import Folders
 from dashboard.server import ROUTES, app
+from dashboard.tokens import get_token_counter, load_counter
+from evals.run_ground_truth import run as run_ground_truth
+from evals.run_ground_truth import sha256
 from evals.run_search import Label, Labels, Question, fingerprint, load_questions
 
 PAGE = "<html><body><h1>Visa</h1><p>The visa costs 90 euros for an adult.</p></body></html>"
@@ -50,6 +54,11 @@ def client(folders, tmp_path):
         api.get_embedder: lambda: FakeEmbedder(),
         api.get_run_file: lambda: tmp_path / "run.json",
         api.get_history_file: lambda: tmp_path / "history.json",
+        ground_truth.get_truth_files: lambda: ground_truth.TruthFiles(
+            truth=tmp_path / "truth.json", run=tmp_path / "truth_run.json"
+        ),
+        # One token per word, so that the tests never use the network.
+        get_token_counter: lambda: lambda text: len(text.split()),
     }
     yield TestClient(app)
     app.dependency_overrides = {}
@@ -127,6 +136,25 @@ def test_parsing_and_chunks_are_the_real_output(client, folders):
         chunk.model_dump() for chunk in chunk_pages(pages)
     ]
     assert len(chunks["strategy"]["rules"]) == 5
+    assert [view["tokens"] for view in chunks["chunks"]] == [
+        len(chunk.text.split()) for chunk in chunk_pages(pages)
+    ]
+
+
+def test_without_the_tokenizer_the_count_is_empty_and_not_zero(client, folders, monkeypatch):
+    def fail(*args, **options):
+        raise OSError("no network")
+
+    monkeypatch.setattr("dashboard.tokens.Tokenizer.from_pretrained", fail)
+    monkeypatch.setattr("dashboard.tokens.load_counter", load_counter.__wrapped__)
+    del app.dependency_overrides[get_token_counter]
+    write(folders)
+    [document] = client.get("/api/documents").json()
+
+    answer = client.get(f"/api/documents/{document['id']}/chunks")
+
+    assert answer.status_code == 200
+    assert {view["tokens"] for view in answer.json()["chunks"]} == {None}
 
 
 def test_the_original_web_page_cannot_run_code(client, folders):
@@ -184,6 +212,8 @@ def test_the_search_shows_every_chunk_and_what_was_left_out(client, folders):
     report = client.post("/api/searches", json={"question": "What is the price of it?"}).json()
 
     ranks = [(item["chunk"]["number"], item["returned"]) for item in report["results"]]
+    assert report["question_tokens"] == 6
+    assert report["tokens"] == [1, 1, 1, 1]
     assert ranks == [(1, True), (3, True), (4, True), (5, False)]
     [hidden] = report["results"][0]["hidden_translations"]
     assert hidden["chunk"]["number"] == 2
@@ -274,6 +304,36 @@ def test_the_saved_history_gives_the_published_scores():
     history = evaluation.compare(evaluation.load_history(api.HISTORY), load_questions())
     scores = [(run.all.hit_1, run.all.hit_3, round(run.all.mrr, 2)) for run in history.runs[:2]]
     assert scores == [(16, 22, 0.85), (18, 22, 0.89)]
+
+
+def test_without_ground_truth_the_page_still_works(client):
+    answer = client.get("/api/ground-truth")
+
+    assert (answer.status_code, answer.json()) == (200, None)
+
+
+def test_the_ground_truth_shows_the_missing_facts(client, folders, tmp_path):
+    save_index([chunk(1), chunk(2)], [direction(10), direction(50)], MODEL, folders.index)
+    relevant = [{"chunk_id": "visa.html#2", "role": "answers"}]
+    facts = [{"says": name, "any_of_chunk_ids": [f"visa.html#{n}"]} for name, n in [("price", 2), ("age", 9)]]
+    question = {
+        "id": "GT-01", "question": "How much?", "language": "en", "kind": "multi",
+        "answerable_from_originals": "yes", "answerable_from_chunks": "yes",
+        "expected_answer": "90", "required_facts": facts, "relevant_chunks": relevant,
+        "multiple_chunks_necessary": True, "annotator_note": "",
+    }  # fmt: skip
+    truth = tmp_path / "truth.json"
+    collection = {"index_sha256": sha256(folders.index)}
+    truth.write_text(json.dumps({"collection": collection, "questions": [question]}), "utf-8")
+    done = run_ground_truth(FakeEmbedder(), truth, folders.index)
+    (tmp_path / "truth_run.json").write_text(done.model_dump_json(), "utf-8")
+
+    report = client.get("/api/ground-truth").json()
+
+    [item] = report["questions"]
+    assert (item["verdict"], item["position"], item["missing"]) == ("in_top", 2, ["age"])
+    assert report["summary"]["several_chunks"] == {"questions": 1, "complete": 0}
+    assert (report["outdated"], report["edited"]) == (False, False)
 
 
 def test_settings_never_show_a_key(client, monkeypatch):

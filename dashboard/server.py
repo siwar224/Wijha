@@ -16,6 +16,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from dashboard import ground_truth
 from dashboard.api import router
 from scripts.parse_documents import ROOT
 
@@ -40,6 +41,7 @@ app = FastAPI(title="Wijha RAG dashboard")
 # Another website could point its own name at this computer to read the documents.
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
 app.include_router(router)
+app.include_router(ground_truth.router)
 
 
 @app.get("/", include_in_schema=False)

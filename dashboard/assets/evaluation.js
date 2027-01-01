@@ -1,4 +1,5 @@
 import { api, badge, count, crumbs, date, empty, h, heading, language, notice, showPage, stat, stats } from "./common.js";
+import { groundTruth } from "./ground-truth.js";
 import { MISSING, verdictBadge } from "./verdicts.js";
 
 const message = h("div", { role: "status" });
@@ -23,7 +24,11 @@ const build = async () => {
 
   return [
     crumbs(["Evaluation"]),
-    heading("Evaluation", `How often the search finds the right chunk. A run sends the ${questions.length} test questions to Cloudflare.`, button),
+    heading("Evaluation", "How often the search finds the right chunk, measured with two sets of questions."),
+    ...(await groundTruth(measures)),
+    h("div", { class: "top" },
+      h("div", {}, h("h2", {}, `First test: ${questions.length} questions`), h("p", {}, "Used while the search was being built, so it is less strict. A run sends the questions to Cloudflare.")),
+      h("div", { class: "actions" }, button)),
     message,
     summary?.outdated && notice("", "The chunks changed after this run, so these scores are about the old ones."),
     summary ? scores(summary) : empty("No result yet", "Run the evaluation to measure the search with the labelled questions."),
@@ -108,7 +113,7 @@ function table(questions, documents) {
     const shown = questions.filter((item) => (!filter.value || item.verdict === filter.value || (filter.value === "mistake" && ["in_top", "missed"].includes(item.verdict))) && item.question.toLowerCase().includes(words));
     total.textContent = `${shown.length} of ${count(questions.length, "question")}`;
     rows.replaceChildren(...(shown.length ? shown.map((item) => h("tr", {},
-      h("td", { class: "muted" }, item.id),
+      h("td", { class: "muted nowrap" }, item.id),
       h("td", {}, h("a", { href: `/evaluation/${item.id}`, dir: "auto" }, item.question)),
       h("td", { class: "nowrap" }, language(item.language)),
       h("td", {}, verdictBadge(item), item.debatable && h("div", { class: "muted small" }, "Debatable label")),

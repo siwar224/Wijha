@@ -26,6 +26,7 @@ from dashboard import documents as docs
 from dashboard import evaluation as evals
 from dashboard.documents import Folders, Status, UploadRefused
 from dashboard.retrieval import SearchReport, explain_search
+from dashboard.tokens import TokenCounter, get_token_counter
 from evals.run_search import LABELS_FILE, Label, LabelsOutdated, Question, Result, load_labels, load_questions
 from scripts.build_index import INDEX
 from scripts.chunk_documents import CHUNKS
@@ -93,6 +94,7 @@ def get_file(document_id: str, folders: FoldersNeeded) -> Path:
 
 FileNeeded = Annotated[Path, Depends(get_file)]
 IndexFound = Annotated[Index | None, Depends(read_index)]
+CounterNeeded = Annotated[TokenCounter, Depends(get_token_counter)]
 
 
 # ---------- Documents ----------
@@ -290,6 +292,8 @@ class ChunkView(BaseModel):
     document_id: str | None
     chunk: Chunk
     characters: int
+    # For the embedding model. None if its tokenizer could not be loaded.
+    tokens: int | None
     # "whole", or "part" and "point" for a piece of a long text or list.
     kind: str
     position: int | None
@@ -310,13 +314,14 @@ class ChunkingReport(BaseModel):
     chunks: list[ChunkView]
 
 
-def view_chunk(chunk: Chunk, document_id: str | None) -> ChunkView:
+def view_chunk(chunk: Chunk, document_id: str | None, count: TokenCounter) -> ChunkView:
     note = NOTE.search(chunk.text.split("\n", 1)[0])
     return ChunkView(
         id=f"{document_id or 'removed'}-{chunk.number}",
         document_id=document_id,
         chunk=chunk,
         characters=len(chunk.text),
+        tokens=count(chunk.text),
         kind=note[1] if note else "whole",
         position=int(note[2]) if note else None,
         of=int(note[3]) if note else None,
@@ -335,14 +340,18 @@ def read_strategy() -> Strategy:
 
 
 @router.get("/documents/{document_id}/chunks")
-def show_chunks(file: FileNeeded, folders: FoldersNeeded, index: IndexFound) -> ChunkingReport:
+def show_chunks(
+    file: FileNeeded, folders: FoldersNeeded, index: IndexFound, count: CounterNeeded
+) -> ChunkingReport:
     document = summarize(file, folders, index)
     parsed = docs.parse(file) if docs.is_supported(file) else None
     return ChunkingReport(
         document=document,
         strategy=read_strategy(),
         duration_ms=parsed.chunking_ms if parsed and not parsed.error else None,
-        chunks=[view_chunk(chunk, document.id) for chunk in parsed.chunks] if parsed else [],
+        chunks=[view_chunk(chunk, document.id, count) for chunk in parsed.chunks]
+        if parsed
+        else [],
     )
 
 
@@ -357,6 +366,9 @@ class SearchRequest(BaseModel):
 class SearchAnswer(SearchReport):
     # File name -> document ID, to open the document of a chunk.
     documents: dict[str, str]
+    question_tokens: int | None
+    # One count for each result, in the same order.
+    tokens: list[int | None]
 
 
 def find_ids(folders: Folders) -> dict[str, str]:
@@ -370,6 +382,7 @@ def create_search(
     request: SearchRequest,
     embedder: Annotated[CloudflareEmbedder, Depends(get_embedder)],
     folders: FoldersNeeded,
+    count: CounterNeeded,
 ) -> SearchAnswer:
     try:
         report = explain_search(request.question, embedder, load_index(folders.index, MODEL))
@@ -377,7 +390,12 @@ def create_search(
         raise HTTPException(503, str(error)) from None
     except LLMError as error:
         raise HTTPException(502, f"Cloudflare: {explain(error)}") from None
-    return SearchAnswer(**report.model_dump(), documents=find_ids(folders))
+    return SearchAnswer(
+        **report.model_dump(),
+        documents=find_ids(folders),
+        question_tokens=count(report.question),
+        tokens=[count(result.chunk.text) for result in report.results],
+    )
 
 
 # ---------- Evaluation ----------
@@ -466,7 +484,11 @@ def show_evaluation(
 
 @router.get("/evaluation/{question_id}")
 def show_question(
-    question_id: str, index: IndexFound, folders: FoldersNeeded, run_file: RunFile
+    question_id: str,
+    index: IndexFound,
+    folders: FoldersNeeded,
+    run_file: RunFile,
+    count: CounterNeeded,
 ) -> QuestionDetails:
     questions, labels = load_questions(), load_labels()
     ids = [question.id for question in questions]
@@ -492,7 +514,7 @@ def show_question(
             name=name,
             score=score,
             label=kind or ("also_possible" if name in label.also_possible else None),
-            view=view_chunk(chunk, document_ids.get(source)) if chunk else None,
+            view=view_chunk(chunk, document_ids.get(source), count) if chunk else None,
         )
 
     return QuestionDetails(

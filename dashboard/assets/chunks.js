@@ -7,6 +7,8 @@ showPage(async () => {
   const [report, parsing] = await Promise.all([api(`/documents/${documentId}/chunks`), api(`/documents/${documentId}/parsing`)]);
   const { document: item, strategy, chunks } = report;
   const sizes = chunks.map((view) => view.characters);
+  const tokenCounts = chunks.map((view) => view.tokens);
+  const sum = (numbers) => numbers.reduce((total, number) => total + number, 0);
   return [
     crumbs(["Documents", "/documents"], [item.name, `/documents/${item.id}`], ["Chunks"]),
     heading("Chunking", item.name, ...documentTabs(item.id, "/chunks")),
@@ -14,10 +16,12 @@ showPage(async () => {
     notReady[item.status]?.(),
     chunks.length ? stats(
       stat("Chunks", chunks.length, `Cut in ${duration(report.duration_ms)}`),
-      stat("Average size", Math.round(sizes.reduce((a, b) => a + b, 0) / sizes.length).toLocaleString("en"), `Characters, from ${Math.min(...sizes)} to ${Math.max(...sizes)}`),
-      stat("Maximum size", strategy.max_characters.toLocaleString("en"), "Characters, the limit of the chunking"),
+      stat("Average size", Math.round(sum(sizes) / sizes.length).toLocaleString("en"), `Characters, from ${Math.min(...sizes)} to ${Math.max(...sizes)}`),
+      stat("Size limit", strategy.max_characters.toLocaleString("en"), "Characters. A longer text is cut"),
       stat("Overlap", "No fixed overlap", "Some chunks repeat text on purpose. See the rules below."),
-      stat("Tokens", "Not counted", "Wijha has no token counter, so sizes are in characters"),
+      chunks[0].tokens === null
+        ? stat("Tokens", "Not available", "The tokenizer could not be loaded. Check the internet connection")
+        : stat("Tokens", sum(tokenCounts).toLocaleString("en"), `In all chunks, from ${Math.min(...tokenCounts)} to ${Math.max(...tokenCounts)} each. Counted for BGE-M3`),
     ) : empty("No chunk to show", "This document gave no text to cut."),
     h("details", { class: "card" }, h("summary", {}, "How documents are cut: by structure"),
       h("ol", { class: "rules" }, strategy.rules.map((rule) => h("li", {}, rule))),
@@ -65,8 +69,8 @@ function inspector(chunks, parsedPages, maximum) {
       h("button", { type: "button", onclick: () => select(view, true) },
         h("span", { class: "muted number" }, `#${chunk.number}`),
         h("strong", { dir: "auto" }, chunk.title || "No title"),
-        h("span", { class: "line preview", dir: "auto" }, body(chunk)),
-        h("span", { class: "line muted small" }, [kind(view), pages(chunk), language(chunk.language), count(view.characters, "character")].join(" · ")),
+        h("span", { class: "line preview", dir: "auto" }, preview(view)),
+        h("span", { class: "line muted small" }, [kind(view), pages(chunk), language(chunk.language), count(view.characters, "character"), view.tokens !== null && count(view.tokens, "token")].filter(Boolean).join(" · ")),
         h("span", { class: "line" }, meter(view.characters / maximum))));
   }
 
@@ -74,7 +78,7 @@ function inspector(chunks, parsedPages, maximum) {
     selected = view;
     history.replaceState(null, "", `?chunk=${view.chunk.number}`);
     for (const item of list.children) item.toggleAttribute("aria-current", Number(item.dataset.number) === view.chunk.number);
-    list.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
+    showInList();
     const place = chunks.indexOf(view);
     detail.replaceChildren(h("div", { class: "detail" },
       h("div", { class: "head" },
@@ -89,12 +93,24 @@ function inspector(chunks, parsedPages, maximum) {
     if (move && matchMedia("(max-width: 1080px)").matches) detail.scrollIntoView();
   }
 
+  // Scrolls the list only, and not the whole page.
+  function showInList() {
+    const item = list.querySelector("[aria-current]");
+    if (!item) return;
+    const { top, bottom } = item.getBoundingClientRect();
+    const box = list.getBoundingClientRect();
+    if (top < box.top) list.scrollTop -= box.top - top;
+    else if (bottom > box.bottom) list.scrollTop += bottom - box.bottom;
+  }
+
   function step(label, view) {
     return h("button", { type: "button", disabled: !view, onclick: () => select(view) }, label);
   }
 
   update();
   select(selected);
+  // Once the page is drawn, and the list has a size.
+  requestAnimationFrame(showInList);
   return h("div", { class: "inspect" },
     h("section", { class: "card flush", "aria-label": "Chunks" }, h("div", { class: "card-head" }, h("div", { class: "filters" }, search, languages, kinds, pageChoice), total), list),
     detail);
@@ -102,6 +118,11 @@ function inspector(chunks, parsedPages, maximum) {
 
 // The first line is the title, which is already shown above.
 const body = (chunk) => chunk.title ? chunk.text.slice(chunk.text.indexOf("\n")).trim() : chunk.text;
+// The points of a list all start with the same sentence, so show the point itself.
+const preview = (view) => {
+  const text = body(view.chunk);
+  return view.kind === "point" ? text.slice(Math.max(0, text.search(/^\d{1,2}[.)]\s/m))) : text;
+};
 const plain = (line) => line.replace(/^#+\s+/, "").trim();
 
 /** The extracted text of the same pages, with the lines of this chunk marked. */
@@ -114,5 +135,5 @@ function origin(chunk, parsedPages) {
     h("p", { class: "muted small" }, "The extracted text, with the lines found in this chunk marked."),
     shown.map((page) => h("div", {},
       page.number && h("h3", {}, h("a", { href: `/documents/${documentId}/parsing?page=${page.number}` }, `Page ${page.number}`)),
-      h("div", { class: "content text", tabindex: "0", role: "region", "aria-label": "Extracted text" }, page.text.split("\n").flatMap((line) => [isInside(plain(line)) ? h("mark", {}, line) : line, "\n"])))));
+      h("div", { class: "content text origin", tabindex: "0", role: "region", "aria-label": "Extracted text" }, page.text.split("\n").flatMap((line) => [isInside(plain(line)) ? h("mark", {}, line) : line, "\n"])))));
 }

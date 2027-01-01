@@ -187,6 +187,9 @@ export const date = (text) => new Date(text).toLocaleString("en-GB", { dateStyle
 export const count = (number, word) => `${number.toLocaleString("en")} ${word}${number === 1 ? "" : "s"}`;
 export const duration = (ms) => (ms < 1 ? "< 1 ms" : ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`);
 
+// The tokenizer is downloaded on first use, which can fail without internet.
+export const tokens = (number) => number === null ? "Not available: the tokenizer could not be loaded" : number.toLocaleString("en");
+
 export function size(bytes) {
   return bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
@@ -213,12 +216,12 @@ export function chunkFacts(view) {
     ["Type", kind(view)],
     ["Language", language(chunk.language)],
     ["Characters", view.characters.toLocaleString("en")],
-    ["Tokens", "Not counted: Wijha has no token counter"],
+    ["Tokens", tokens(view.tokens)],
     ["Pictures", chunk.images.length ? chunk.images.join(", ") : "None"],
   ]);
 }
 
-export const chunkText = (chunk) => h("div", { class: "content text", tabindex: "0", role: "region", "aria-label": "Chunk content" }, chunk.text);
+export const chunkText = (chunk) => h("div", { class: "content text" }, chunk.text);
 
 /** A panel on the right, closed with Escape or the button. */
 export function openPanel(title, ...content) {

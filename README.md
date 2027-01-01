@@ -266,6 +266,16 @@ python -m pytest
 
 The tests use simulated answers from the models and from Duffel, so they need neither an API key nor a network connection. They cover the brief's rules, the missing details, the questions in all three languages, voice messages, the flight search, timeouts, rate limits and invalid answers. GitHub Actions runs them on every pull request and on every push to `main`. If they pass, it also builds the Docker image, starts it without any key and checks that the web page answers.
 
+## Document search dashboard
+
+Plain HTML pages that show how each document is read, cut, found and evaluated, with the real code and index:
+
+```powershell
+python -m dashboard.server
+```
+
+Then open http://127.0.0.1:8002. It is only for developers: it can only be reached from your computer and is not in the Docker image. Searching and running the evaluation send the questions to Cloudflare. To count tokens, it downloads the tokenizer of BGE-M3 once (17 MB).
+
 ## Project structure
 
 ```text
@@ -285,6 +295,7 @@ app/
     flights/           Flight search with Duffel
   rag/                 Document search: parsing, chunks, vectors, search (not used by the app yet)
 scripts/               Tools run by hand, such as the page that tests the document search
+dashboard/             Local pages that show every step of the document search
 evals/                 Labelled messages, and the script that measures accuracy
 tests/                 Automated tests
 Dockerfile             Recipe for the Docker image
