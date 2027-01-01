@@ -1,0 +1,103 @@
+import { api, badge, chunkFacts, chunkText, count, crumbs, empty, facts, h, heading, kind, language, notice, openPanel, pages, score, showPage, tag } from "./common.js";
+
+const answer = h("div", { class: "columns", style: "grid-template-columns: minmax(0, 1fr)", "aria-live": "polite" });
+
+showPage(async () => {
+  // Only the ID of a test question can be in the address, never a question itself.
+  const id = new URLSearchParams(location.search).get("test");
+  const question = id ? (await api(`/evaluation/${encodeURIComponent(id)}`)).question : "";
+  const input = h("input", { id: "question", dir: "auto", maxlength: 2000, autocomplete: "off", required: true, value: question });
+  const button = h("button", { class: "primary" }, "Search");
+
+  async function search(event) {
+    event.preventDefault();
+    if (!input.value.trim()) return;
+    button.disabled = true;
+    answer.replaceChildren(h("div", { class: "loading", role: "status", "aria-label": "Searching" }, h("i"), h("i")));
+    try {
+      const report = await api("/searches", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: input.value }) });
+      answer.replaceChildren(...show(report));
+    } catch (error) {
+      answer.replaceChildren(h("div", { role: "alert" }, notice("bad", error.message)));
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  return [
+    crumbs(["Retrieval"]),
+    heading("Retrieval", "Ask a question and see which chunks the search finds, in which order, and why."),
+    h("form", { class: "card ask", onsubmit: search },
+      h("label", { for: "question" }, "Question in French, English or Arabic"), input, button,
+      h("p", { class: "muted small" }, "The question is sent to Cloudflare to make its vector. Wijha does not save it, so there is no history.")),
+    answer,
+  ];
+});
+
+function show(report) {
+  const views = report.results.map((result) => ({ ...result, view: view(result.chunk, report) }));
+  const returned = views.filter((item) => item.returned);
+  if (!views.length) return [empty("The index is empty", "Add a document, then run python -m scripts.build_index.")];
+  return [
+    h("section", { class: "card" }, h("h2", {}, "User query"),
+      h("p", { class: "text" }, report.question),
+      h("p", { class: "muted small" }, `Detected language: ${language(report.language)} · Compared with ${count(report.total_chunks, "chunk")} · Model: ${report.model}`)),
+    h("section", { class: "card" }, h("h2", {}, "Retrieved context"),
+      h("p", { class: "muted small" }, `The ${returned.length} chunks that the search gives back, in full.`),
+      h("div", { class: "context" }, returned.map((item) => h("article", {},
+        h("header", {}, h("h3", { dir: "auto" }, `${item.rank}. ${item.chunk.title || "No title"}`), score(item.score)),
+        h("div", { class: "text", tabindex: "0", role: "region", "aria-label": `Chunk in position ${item.rank}` }, item.chunk.text),
+        h("p", { class: "small" }, h("button", { type: "button", class: "link", onclick: () => inspect(item, views, report) }, "Why this chunk?"), h("span", { class: "muted" }, ` ${item.chunk.source}, ${pages(item.chunk).toLowerCase()}`)))))),
+    h("section", { class: "card" }, h("h2", {}, "Generated answer"),
+      h("p", {}, badge("", "Not available")),
+      h("p", { class: "muted" }, "Wijha does not write an answer from the retrieved chunks yet. The search stops at the context above.")),
+    ranking(views, report),
+  ];
+}
+
+function ranking(views, report) {
+  const rows = views.flatMap((item) => [
+    item.rank === report.limit + 1 ? h("tr", { class: "cut" }, h("td", { colspan: 6 }, `The search stops here. The chunks below are not given back.`)) : null,
+    h("tr", {},
+      h("td", { class: "number" }, item.rank),
+      h("td", {}, h("button", { type: "button", class: "link", dir: "auto", onclick: () => inspect(item, views, report) }, `${item.chunk.title || "No title"} (chunk ${item.chunk.number})`)),
+      h("td", {}, score(item.score)),
+      h("td", { class: "small" }, item.chunk.source),
+      h("td", { class: "nowrap small" }, kind(item.view)),
+      h("td", { class: "nowrap small" }, language(item.chunk.language))),
+  ]).filter(Boolean);
+  const hidden = views.reduce((total, item) => total + item.hidden_translations.length, 0);
+  return h("section", { class: "card flush" },
+    h("div", { class: "card-head" }, h("h2", {}, "Ranked results"), h("p", { class: "muted small" }, hidden ? `${count(hidden, "chunk")} left out as a translation of another one` : "No chunk was left out")),
+    h("div", { class: "scroll" }, h("table", {},
+      h("thead", {}, h("tr", {}, ["Rank", "Chunk", "Similarity", "Document", "Type", "Language"].map((name) => h("th", { scope: "col" }, name)))),
+      h("tbody", {}, rows))));
+}
+
+function inspect(item, views, report) {
+  const next = views[item.rank];
+  const before = views[item.rank - 2];
+  const why = [
+    `Its meaning is ${item.score.toFixed(3)} close to the question. The scale goes up to 1, and the order depends only on this number.`,
+    before && `It comes after chunk ${before.chunk.number} of ${before.chunk.source}, which has ${before.score.toFixed(3)}.`,
+    next && `The next one has ${next.score.toFixed(3)}, a difference of ${(item.score - next.score).toFixed(3)}.`,
+    item.returned ? `It is in the first ${report.limit}, so the search gives it back.` : `It is below the first ${report.limit}, so the search does not give it back.`,
+    ...item.hidden_translations.map(({ chunk, score: other }) =>
+      `It was kept instead of chunk ${chunk.number} (${language(chunk.language)}, ${other.toFixed(3)}), which says nearly the same thing in another language.`),
+  ].filter(Boolean);
+  openPanel(`Chunk ${item.chunk.number}`,
+    h("p", { class: "muted", dir: "auto" }, item.chunk.title || "No title"),
+    h("div", { class: "tags" }, tag(`Rank ${item.rank} of ${views.length}`), tag(kind(item.view)), tag(pages(item.chunk))),
+    h("div", {}, h("h3", {}, "Why it is here"), h("ul", { class: "rules" }, why.map((line) => h("li", {}, line))),
+      h("p", { class: "muted small" }, "A high score means a close subject. It does not prove that the chunk answers the question.")),
+    h("div", {}, h("h3", {}, "Content"), chunkText(item.chunk)),
+    h("div", {}, h("h3", {}, "Metadata"), chunkFacts(item.view)),
+    item.view.document_id && h("a", { class: "button", href: `/documents/${item.view.document_id}/chunks?chunk=${item.chunk.number}` }, "Open in Chunking"));
+}
+
+// The same shape as the chunks of the Chunking page.
+function view(chunk, report) {
+  const note = chunk.text.split("\n", 1)[0].match(/\((part|point) (\d+) of (\d+)\)$/);
+  const document_id = report.documents[chunk.source] ?? null;
+  return { id: `${document_id ?? "removed"}-${chunk.number}`, document_id, chunk, characters: chunk.text.length, kind: note?.[1] ?? "whole", position: note?.[2], of: note?.[3] };
+}
