@@ -13,9 +13,9 @@ import hashlib
 import json
 import math
 import sys
-from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
+from itertools import combinations
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
@@ -150,9 +150,14 @@ def without_searching(results: list[Result]) -> tuple[int, int]:
 
     It shows how easy the test is. A good search must do clearly better.
     """
-    groups = Counter(tuple(result.label.right) for result in results)
-    counts = [count for _, count in groups.most_common(RESULTS)]
-    return counts[0], sum(counts)
+    rights = [set(result.label.right) for result in results]
+    names = sorted(set().union(*rights))
+    first = max(sum(name in right for right in rights) for name in names)
+    top = max(
+        sum(not right.isdisjoint(three) for right in rights)
+        for three in combinations(names, min(RESULTS, len(names)))
+    )
+    return first, top
 
 
 def build_report(results: list[Result], model: str) -> str:

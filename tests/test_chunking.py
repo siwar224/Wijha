@@ -4,7 +4,7 @@ import pytest
 
 from app.rag.chunking import chunk_pages
 from app.rag.language import find_language
-from app.rag.schemas import Example, Page
+from app.rag.schemas import Chunk, Example, Page
 from scripts.chunk_documents import chunk_all
 
 
@@ -25,6 +25,11 @@ def points(first: int, last: int) -> str:
     return "\n\n".join(f"{n}) the document number {n};" for n in range(first, last + 1))
 
 
+def without_points(chunks: list[Chunk]) -> list[Chunk]:
+    """Leave out the small chunks that repeat one point of a long list."""
+    return [chunk for chunk in chunks if "(point " not in chunk.text]
+
+
 # About 370 characters: too long to be a note beside a list.
 LONG = "The pass is for the visitors of the city. " * 9
 
@@ -36,6 +41,7 @@ def test_a_numbered_list_stays_whole_across_two_pages():
             page(f"{points(7, 10)}\n\n{LONG}", 2),
         ]
     )
+    chunks = without_points(chunks)
 
     assert [(chunk.first_page, chunk.last_page) for chunk in chunks] == [(1, 1), (1, 2), (2, 2)]
     lines = chunks[1].text.splitlines()
@@ -64,7 +70,7 @@ def test_a_page_header_does_not_cut_a_list():
         [page(points(1, 3), 1), page(f"City of Tunis\n\n{points(4, 5)}", 2)]
     )
 
-    assert len(chunks) == 1
+    assert len(without_points(chunks)) == 1
     assert "5) the document" in chunks[0].text
 
 
@@ -135,7 +141,7 @@ def test_pictures_are_not_given_to_one_title_when_the_page_has_two():
 
 def test_a_list_that_is_too_long_is_cut_between_points_and_says_so():
     text = f"# Pass\nYou must submit:\n{points(1, 30)}"
-    chunks = chunk_pages([page(text, None)], max_characters=400)
+    chunks = without_points(chunk_pages([page(text, None)], max_characters=400))
 
     assert len(chunks) > 1
     for index, chunk in enumerate(chunks, start=1):
@@ -145,6 +151,31 @@ def test_a_list_that_is_too_long_is_cut_between_points_and_says_so():
         )
     found = [line for chunk in chunks for line in chunk.text.splitlines() if ")" in line[:3]]
     assert found == points(1, 30).split("\n\n")
+
+
+def test_each_point_of_a_long_list_also_has_its_own_chunk():
+    text = f"# Pass\nYou must submit:\n{points(1, 5)}\nThis list is not complete."
+    whole, *small = chunk_pages([page(text, None)])
+
+    assert whole.text.endswith("5) the document number 5;\nThis list is not complete.")
+    assert [chunk.text for chunk in small] == [
+        f"Pass (point {n} of 5)\n\nYou must submit:\n{n}) the document number {n};"
+        for n in range(1, 6)
+    ]
+    assert [chunk.number for chunk in small] == [2, 3, 4, 5, 6]
+
+
+def test_a_short_list_has_no_small_chunks():
+    assert len(chunk_pages([page(f"You must submit:\n{points(1, 4)}")])) == 1
+
+
+def test_a_small_chunk_keeps_its_own_page_and_the_lines_under_its_point():
+    pages = [page(f"You must submit:\n{points(1, 4)}", 1), page(f"5) the card\na) for a child\n{points(6, 6)}", 2)]
+    small = chunk_pages(pages)[1:]
+
+    pages_of = [(chunk.first_page, chunk.last_page) for chunk in small]
+    assert pages_of == [(1, 1)] * 4 + [(2, 2)] * 2
+    assert small[4].text.endswith("5) the card\na) for a child")
 
 
 def test_a_table_that_is_too_long_repeats_its_column_names():
