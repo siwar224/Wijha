@@ -17,6 +17,7 @@ from dashboard import api, evaluation, ground_truth
 from dashboard.documents import Folders
 from dashboard.server import ROUTES, app
 from dashboard.tokens import get_token_counter, load_counter
+from dashboard.visa import VisaStep, find_with_words, get_visa_finder
 from evals.run_ground_truth import TruthFiles, sha256
 from evals.run_search import Label, Labels, Question, fingerprint, load_questions
 
@@ -52,6 +53,7 @@ def client(folders, tmp_path):
     app.dependency_overrides = {
         api.get_folders: lambda: folders,
         api.get_embedder: lambda: FakeEmbedder(),
+        get_visa_finder: lambda: find_with_words,
         api.get_run_file: lambda: tmp_path / "run.json",
         api.get_history_file: lambda: tmp_path / "history.json",
         ground_truth.get_truth_files: lambda: TruthFiles.in_folder(
@@ -233,6 +235,22 @@ def test_the_search_shows_the_chunks_about_another_visa(client, folders, monkeyp
     assert [item["chunk"]["number"] for item in report["other_visas"]] == [2, 1]
     [problem] = report["label_problems"]
     assert problem.startswith("visa.html: it has no visa label")
+
+
+def test_the_search_uses_the_visa_that_the_model_found(client, folders, monkeypatch):
+    for source, visa in {"study.html": "study", "visa.html": "tourist"}.items():
+        monkeypatch.setitem(DOCUMENT_VISAS, source, visa)
+    study = chunk(1).model_copy(update={"source": "study.html"})
+    save_index([chunk(1), study], [direction(10), direction(40)], MODEL, folders.index)
+    # No study word here: the words alone would choose tourist.
+    step = VisaStep(answer="study", visas=["study"], decided_by="model", requests_left=40)
+    app.dependency_overrides[get_visa_finder] = lambda: lambda question: step
+
+    report = client.post("/api/searches", json={"question": "I start in October"}).json()
+
+    assert [item["chunk"]["source"] for item in report["results"]] == ["study.html"]
+    assert report["visas"] == ["study"]
+    assert report["visa_step"]["decided_by"] == "model"
 
 
 def test_the_documents_page_says_when_a_visa_label_is_missing(client, folders, monkeypatch):

@@ -18,6 +18,8 @@ from app.rag.visas import find_visas, is_for
 
 # How many chunks a search gives back.
 RESULTS = 5
+# How many for each visa, when the question is about several.
+RESULTS_PER_VISA = 4
 # From this score, two chunks of one document in two languages are translations of each
 # other. On the first 3 documents, real translations score 0.93 or more, others 0.79 or less.
 SAME_CONTENT = 0.88
@@ -43,13 +45,21 @@ def similarity(a: Vector, b: Vector) -> float:
 
 
 def search(
-    question: str, embedder: Embedder, index: Index, limit: int = RESULTS
+    question: str,
+    embedder: Embedder,
+    index: Index,
+    limit: int = RESULTS,
+    visas: set[str] | None = None,
 ) -> list[SearchResult]:
-    """Give the best chunks, the closest first. The same content never comes twice."""
+    """Give the best chunks, the closest first. The same content never comes twice.
+
+    Without "visas", the words of the question decide which visa it is about.
+    """
     [vector] = embedder.embed([question])
     language = find_language(question)
     # The papers of two visas look alike, so a good score does not show the wrong visa.
-    visas = find_visas(question)
+    if visas is None:
+        visas = find_visas(question)
     entries = [entry for entry in index.entries if is_for(entry.chunk.source, visas)]
     scored = [(similarity(vector, entry.vector), entry) for entry in entries]
 
@@ -64,6 +74,21 @@ def search(
     # The language only chooses between translations. The order depends on the score alone.
     kept.sort(key=lambda pair: pair[0], reverse=True)
     return [SearchResult(chunk=entry.chunk, score=score) for score, entry in kept[:limit]]
+
+
+def choose_best(found: list[SearchResult], visas: set[str]) -> list[SearchResult]:
+    """Keep the best chunks of a whole ranking: 5, or 4 for each visa if there are several.
+
+    Without this, the visa with the most documents takes nearly all the places. A chunk
+    that is useful for every visa counts for each of them, but is given once.
+    """
+    if len(visas) < 2:
+        return found[:RESULTS]
+    chosen: set[int] = set()
+    for visa in visas:
+        places = [place for place, item in enumerate(found) if is_for(item.chunk.source, {visa})]
+        chosen.update(places[:RESULTS_PER_VISA])
+    return [found[place] for place in sorted(chosen)]
 
 
 def _is_translation(a: Entry, b: Entry) -> bool:

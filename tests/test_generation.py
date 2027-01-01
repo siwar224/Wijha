@@ -14,12 +14,14 @@ from app.llm.base import LLMRejected
 from app.rag.embeddings import MODEL
 from app.rag.schemas import Chunk
 from app.rag.store import save_index
+from app.rag.visas import DOCUMENT_VISAS
 from dashboard import api, generation
 from dashboard.answer import write_answer
 from dashboard.documents import Folders
 from dashboard.models import MODELS
 from dashboard.server import app
 from dashboard.usage import Entry, _read_duration, save_entry
+from dashboard.visa import VisaStep, find_with_words, get_visa_finder
 from scripts.parse_documents import ROOT
 
 QUESTION = "What is my private price?"
@@ -89,6 +91,7 @@ def page(tmp_path, monkeypatch):
     app.dependency_overrides = {
         api.get_folders: lambda: made.folders,
         api.get_embedder: lambda: made.embedder,
+        get_visa_finder: lambda: find_with_words,
         generation.get_settings: lambda: made.settings,
         generation.get_usage_file: lambda: made.file,
         generation.get_transport: lambda: httpx.MockTransport(made.handle),
@@ -138,6 +141,39 @@ def test_an_answer_shows_its_source_texts_and_cost(page):
     assert written["answer"]["text"] == "My secret answer"
     assert [found["chunk"]["number"] for found in written["context"]] == [1, 2, 3, 4, 5]
     assert written["usage"]["cost"] == pytest.approx((2000 * 0.80 + 100 * 4.00) / 1e6)
+
+
+def test_the_answer_uses_only_the_texts_for_the_visa_that_was_found(page, monkeypatch):
+    monkeypatch.setitem(DOCUMENT_VISAS, "a.html", "tourist")
+    study = VisaStep(answer="study", visas=["study"], decided_by="model")
+    app.dependency_overrides[get_visa_finder] = lambda: lambda question: study
+
+    written = page.ask("qwen", good()).json()
+
+    assert written["visa_step"]["answer"] == "study"
+    assert written["context"] == []
+
+
+def test_a_question_about_both_visas_gets_texts_for_each(page, monkeypatch):
+    chunks = [
+        Chunk(source="study.html" if n < 8 else "tour.html", number=n, title="", text=f"text {n}")
+        for n in range(1, 13)
+    ]
+    monkeypatch.setitem(DOCUMENT_VISAS, "study.html", "study")
+    monkeypatch.setitem(DOCUMENT_VISAS, "tour.html", "tourist")
+    vectors = [[math.cos(n / 10), math.sin(n / 10)] for n in range(1, 13)]
+    save_index(chunks, vectors, MODEL, page.folders.index)
+    both = VisaStep(answer="both", visas=["study", "tourist"], decided_by="model")
+    app.dependency_overrides[get_visa_finder] = lambda: lambda question: both
+
+    written = page.ask("qwen", good()).json()
+    searched = page.client.post("/api/searches", json={"question": QUESTION}).json()
+
+    expected = [1, 2, 3, 4, 8, 9, 10, 11]
+    assert [found["chunk"]["number"] for found in written["context"]] == expected
+    # The Retrieval page shows the same texts.
+    returned = [item["chunk"]["number"] for item in searched["results"] if item["returned"]]
+    assert returned == expected
 
 
 def test_the_counters_add_up_and_each_model_has_its_own(page, gemma_on):

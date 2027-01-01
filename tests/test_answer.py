@@ -6,7 +6,14 @@ import pytest
 from app.config import Settings
 from app.llm.hosted import create_hosted_client
 from app.rag.schemas import Chunk
-from dashboard.answer import NOT_FOUND, NOT_SETTLED, PROMPT_FILE, ModelAnswer, write_answer
+from dashboard.answer import (
+    LIST_CUT,
+    NOT_FOUND,
+    NOT_SETTLED,
+    PROMPT_FILE,
+    ModelAnswer,
+    write_answer,
+)
 
 FEES = """Fees
 
@@ -26,7 +33,7 @@ def reply(**changes):
     return json.dumps(values | changes)
 
 
-def ask(*replies, question="What is the price of it?", chunks=CHUNKS):
+def ask(*replies, question="What is the price of it?", chunks=CHUNKS, **options):
     """Give the simulated replies one by one. Also returns the requests that were sent."""
     sent, waiting = [], list(replies)
 
@@ -38,7 +45,7 @@ def ask(*replies, question="What is the price of it?", chunks=CHUNKS):
 
     settings = Settings(_env_file=None, groq_api_key="not-a-real-key")
     client = create_hosted_client(settings, httpx.MockTransport(handler))
-    return write_answer(client, question, chunks), sent
+    return write_answer(client, question, chunks, **options), sent
 
 
 def test_the_answer_comes_with_its_source():
@@ -90,6 +97,91 @@ def test_an_answer_that_fails_the_checks_is_asked_again_then_refused(bad):
 def test_the_same_number_can_be_written_in_another_way(text):
     answer, _ = ask(reply(text=text), question="What is the price for my son of 7?")
     assert answer.status == "answered"
+
+
+# The document has the normal "-". Models also write the other ones.
+STUDY = [Chunk(source="study.pdf", number=1, title="Study", text="Proof of pre-enrolment, 15 months")]
+
+
+@pytest.mark.parametrize("hyphen", list("-\u2010\u2011\u2012\u2013\u2014\u2212"))
+def test_a_true_quote_passes_with_any_hyphen(hyphen):
+    quote = f"Proof of pre{hyphen}enrolment, 15 months"
+    answer, sent = ask(reply(evidence=[quote], text="Proof of pre-enrolment."), chunks=STUDY)
+
+    assert (answer.status, answer.sources[0].quotes) == ("answered", [quote])
+    assert len(sent) == 1
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "Proof of pre\u2011registration, 15 months",
+        "Proof of pre\u2011enrolment, 16 months",
+        "Proof of preenrolment, 15 months",
+    ],
+)
+def test_another_word_or_number_is_still_refused(quote):
+    bad = reply(evidence=[quote], text="Proof of pre-enrolment.")
+    answer, sent = ask(bad, bad, chunks=STUDY)
+
+    assert (answer.status, answer.sources) == ("unverified", [])
+    assert len(sent) == 2
+
+
+LISTS = [
+    Chunk(source="study.pdf", number=1, title="", text="1) a photo (see page 9);\n2) 15 months;"),
+    Chunk(source="tour.pdf", number=1, title="", text="3) bank statements;"),
+]
+
+
+@pytest.mark.parametrize(
+    ("quote", "accepted"),
+    [
+        ("1) a photo ...;\n2) 15 months;", True),
+        ("1) a photo … 2) 15 months ...", True),
+        ("1) a photo ...;\n2) 16 months;", False),
+        ("1) a picture ...;\n2) 15 months;", False),
+        # Another order, or parts of two documents.
+        ("2) 15 months; ... 1) a photo", False),
+        ("1) a photo ... 3) bank statements;", False),
+        ("...", False),
+    ],
+)
+def test_each_part_of_a_shortened_quote_is_checked(quote, accepted):
+    made = reply(evidence=[quote], text="A photo.")
+    answer, _ = ask(made, made, chunks=LISTS)
+
+    assert answer.status == ("answered" if accepted else "unverified")
+
+
+def list_part(number, text, source="study.pdf"):
+    title = f"Study visa (part {number} of 2)"
+    return Chunk(source=source, number=number, title="Study visa", text=f"{title}\n\n{text}")
+
+
+PART_1, PART_2 = list_part(1, "1) a form;\n2) a passport;"), list_part(2, "3) a photo;")
+
+
+@pytest.mark.parametrize(
+    ("quotes", "chunks", "compares", "warned"),
+    [
+        (["1) a form;", "2) a passport;"], [PART_1], False, True),
+        (["1) a form;\n2) a passport;"], [PART_1], False, True),
+        (["1) a form;", "2) a passport;"], [PART_1, PART_2], False, False),
+        # The second part of another document does not complete this list.
+        (["1) a form;", "2) a passport;"], [PART_1, list_part(2, "x", "other.pdf")], False, True),
+        # One quote is a single fact, except when two visas are compared.
+        (["2) a passport;"], [PART_1], False, False),
+        (["2) a passport;"], [PART_1], True, True),
+        (["Adults | 90 €"], [*CHUNKS, PART_1], True, False),
+    ],
+)
+def test_the_customer_is_told_when_a_list_is_cut(quotes, chunks, compares, warned):
+    good = reply(evidence=quotes, text="A form and a passport.")
+    answer, _ = ask(good, chunks=chunks, compares_visas=compares)
+
+    assert answer.status == "answered"
+    assert answer.text.endswith(LIST_CUT["en"]) == warned
 
 
 def test_json_between_code_marks_is_accepted():

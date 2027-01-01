@@ -27,6 +27,7 @@ from dashboard.answer import PROMPT_FILE
 from dashboard.api import FOLDERS, SearchRequest, check_origin
 from dashboard.generation import USAGE, create_answer, show_model
 from dashboard.models import MODELS
+from dashboard.visa import find_with_words
 from evals.run_ground_truth import TRUTH_FILE, Truth, TruthQuestion, load_truth, sha256
 from scripts.build_index import INDEX
 
@@ -296,6 +297,8 @@ def main() -> int:
             written = create_answer(
                 SearchRequest(question=question.question),
                 MODELS[key], Settings(), USAGE, FOLDERS, embedder, None,
+                # The words, as in the search evaluation, and no extra request to Groq.
+                find_with_words,
             )  # fmt: skip
         except HTTPException as error:
             # Not an answer of the model: nothing is saved, so it is asked again next time.

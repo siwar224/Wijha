@@ -231,6 +231,30 @@ export function chunkFacts(view) {
 
 export const chunkText = (chunk) => h("div", { class: "content text" }, chunk.text);
 
+// The same answers as dashboard/visa.py.
+const VISAS = { study: "Study", tourist: "Tourist", both: "Both", unclear: "Not clear" };
+const SEARCHED = {
+  study: "The search uses the documents for the study visa, and the ones for every visa.",
+  tourist: "The search uses the documents for the tourist visa, and the ones for every visa.",
+  both: "The question is about both visas, so the search uses all the documents.",
+  unclear: "The question does not say which visa, so the search uses tourist.",
+};
+
+/** The step before the search: which visa the question is about, and who decided. */
+export function visaStep(step) {
+  const model = step.decided_by === "model";
+  const numbers = [
+    step.input_tokens > 0 && count(step.input_tokens + step.output_tokens, "token"),
+    step.seconds > 0 && duration(step.seconds * 1000),
+    step.requests_left !== null && `${count(step.requests_left, "Qwen request")} left today`,
+  ].filter(Boolean);
+  return h("section", { class: "card step" }, h("h2", {}, "Visa"),
+    h("div", { class: "tags" }, badge(step.answer === "unclear" ? "warning" : "good", VISAS[step.answer]), tag(model ? "Decided by the LLM (Qwen)" : "Decided by the word detection")),
+    h("p", {}, SEARCHED[step.answer]),
+    step.failure && notice("bad", `The LLM did not decide: ${step.failure}. So the words of the question decided.`),
+    numbers.length > 0 && h("p", { class: "muted small" }, numbers.join(" · ")));
+}
+
 /** A panel on the right, closed with Escape or the button. */
 export function openPanel(title, ...content) {
   const panel = h("dialog", { "aria-label": title, onclose: () => panel.remove() },

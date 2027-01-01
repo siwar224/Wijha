@@ -9,9 +9,16 @@ from pydantic import BaseModel
 from app.rag.embeddings import Vector
 from app.rag.language import Language, find_language
 from app.rag.schemas import Chunk
-from app.rag.search import RESULTS, Embedder, search, similarity
+from app.rag.search import (
+    RESULTS,
+    RESULTS_PER_VISA,
+    Embedder,
+    choose_best,
+    search,
+    similarity,
+)
 from app.rag.store import Index
-from app.rag.visas import find_label_problem, find_visas, is_for
+from app.rag.visas import find_label_problem, is_for
 
 
 class RankedChunk(BaseModel):
@@ -34,6 +41,7 @@ class SearchReport(BaseModel):
     language: Language | None
     model: str
     limit: int
+    limit_per_visa: int
     total_chunks: int
     # The visas that the question is about.
     visas: list[str]
@@ -57,18 +65,26 @@ class _Recorder:
         return vectors
 
 
-def explain_search(question: str, embedder: Embedder, index: Index) -> SearchReport:
+def explain_search(
+    question: str, embedder: Embedder, index: Index, visas: set[str]
+) -> SearchReport:
     recorder = _Recorder(embedder)
     # Ask for every chunk, to also see what came just after the ones that are returned.
-    found = search(question, recorder, index, limit=len(index.entries)) if index.entries else []
+    everything = len(index.entries)
+    found = search(question, recorder, index, everything, visas) if everything else []
+    returned = {_key(item.chunk) for item in choose_best(found, visas)}
     results = [
-        RankedChunk(rank=rank, score=item.score, returned=rank <= RESULTS, chunk=item.chunk)
+        RankedChunk(
+            rank=rank,
+            score=item.score,
+            returned=_key(item.chunk) in returned,
+            chunk=item.chunk,
+        )
         for rank, item in enumerate(found, start=1)
     ]
 
     vectors = {_key(entry.chunk): entry.vector for entry in index.entries}
     shown = {_key(result.chunk): result for result in results}
-    visas = find_visas(question)
     other_visas = []
     for entry in index.entries:
         if _key(entry.chunk) in shown:
@@ -94,6 +110,7 @@ def explain_search(question: str, embedder: Embedder, index: Index) -> SearchRep
         language=find_language(question),
         model=index.model,
         limit=RESULTS,
+        limit_per_visa=RESULTS_PER_VISA,
         total_chunks=len(index.entries),
         visas=sorted(visas),
         results=results,

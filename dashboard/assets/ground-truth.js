@@ -1,7 +1,7 @@
-// The part of the Evaluation page about the 50 checked questions.
+// The part of the Evaluation page about the checked questions of ground_truth/.
 import { api, badge, count, date, facts, h, language, notice, openPanel, score, stat, stats } from "./common.js";
 
-const TITLE = "Main test: the 50 checked questions";
+const TITLE = "Main test: the checked questions";
 const percent = (share) => `${Math.round(share * 100)}%`;
 const rate = (hits, total) => total ? `${percent(hits / total)} (${hits} of ${total})` : "No question";
 
@@ -9,11 +9,11 @@ const rate = (hits, total) => total ? `${percent(hits / total)} (${hits} of ${to
 export async function groundTruth(measures, beforeAfter, reload) {
   const message = h("div", { role: "status" });
   const button = h("button", { type: "button", class: "primary", onclick: run }, "Run again");
-  const top = (...text) => h("div", { class: "top" }, h("div", {}, h("h2", {}, TITLE), h("p", {}, text)), h("div", { class: "actions" }, button));
+  const top = (title, ...text) => h("div", { class: "top" }, h("div", {}, h("h2", {}, title), h("p", {}, text)), h("div", { class: "actions" }, button));
 
   async function run() {
     button.disabled = true;
-    message.replaceChildren(notice("info", "Searching the 50 questions…"));
+    message.replaceChildren(notice("info", "Searching all the questions…"));
     try {
       await api("/ground-truth/runs", { method: "POST" });
       reload();
@@ -29,13 +29,13 @@ export async function groundTruth(measures, beforeAfter, reload) {
   } catch (error) {
     return [h("h2", {}, TITLE), notice("bad", `These results could not be loaded: ${error.message} If the dashboard was open before this part existed, stop it and start it again.`)];
   }
-  if (!report) return [top("No result yet. A run sends the questions to Cloudflare."), message];
+  if (!report) return [top(TITLE, "No result yet. A run sends the questions to Cloudflare."), message];
 
   const { all, hit_1_range: one, hit_3_range: three, every_question: every, several_facts: several, several_chunks: spread, languages, same_for_everybody: same } = report.summary;
   const range = ([low, high]) => `Probably between ${percent(low)} and ${percent(high)}`;
   const group = (verdict) => report.questions.filter((item) => item.verdict === verdict).length;
   return [
-    top(`Written without looking at the search. Siwar reviewed every answer. The scores use the ${all.questions} questions that the chunks can answer. A run sends the questions to Cloudflare.`),
+    top(`Main test: the ${count(report.questions.length, "checked question")}`, `Written without looking at the search. Siwar reviewed every answer. The scores use the ${all.questions} questions that the chunks can answer. A run sends the questions to Cloudflare.`),
     message,
     report.outdated && notice("", "The chunks changed after this run, so these scores are about the old ones."),
     report.edited && notice("", "The questions or the labels changed after this run."),

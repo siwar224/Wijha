@@ -1,4 +1,4 @@
-import { api, chunkFacts, chunkText, count, crumbs, empty, facts, h, heading, kind, language, modelLinks, notice, openPanel, pages, score, showPage, tag } from "./common.js";
+import { api, chunkFacts, chunkText, count, crumbs, empty, facts, h, heading, kind, language, modelLinks, notice, openPanel, pages, score, showPage, tag, visaStep } from "./common.js";
 
 const answer = h("div", { class: "columns", style: "grid-template-columns: minmax(0, 1fr)", "aria-live": "polite" });
 
@@ -29,7 +29,7 @@ showPage(async () => {
     heading("Retrieval", "Ask a question and see which chunks the search finds, in which order, and why."),
     h("form", { class: "card ask", onsubmit: search },
       h("label", { for: "question" }, "Question in French, English or Arabic"), input, button,
-      h("p", { class: "muted small" }, "The question is sent to Cloudflare to make its vector. Wijha does not save it, so there is no history.")),
+      h("p", { class: "muted small" }, "The question goes to Groq, where an LLM finds its visa, then to Cloudflare, which makes its vector. Each search uses one of the 100 Qwen requests per day. Wijha does not save the question, so there is no history.")),
     answer,
   ];
 });
@@ -42,9 +42,10 @@ function show(report) {
     ...report.label_problems.map((problem) => notice("bad", problem)),
     h("section", { class: "card" }, h("h2", {}, "User query"),
       h("p", { class: "text" }, report.question),
-      h("p", { class: "muted small" }, `Detected language: ${language(report.language)} ${report.question_tokens === null ? "" : `· ${count(report.question_tokens, "token")} `}· Visa: ${report.visas.join(" and ")} · Compared with ${report.total_chunks - report.other_visas.length} of ${count(report.total_chunks, "chunk")} · Model: ${report.model}`)),
+      h("p", { class: "muted small" }, `Detected language: ${language(report.language)} ${report.question_tokens === null ? "" : `· ${count(report.question_tokens, "token")} `}· Model: ${report.model}`)),
+    visaStep(report.visa_step),
     h("section", { class: "card" }, h("h2", {}, "Retrieved context"),
-      h("p", { class: "muted small" }, `The ${returned.length} chunks that the search gives back, in full.`),
+      h("p", { class: "muted small" }, `The ${returned.length} chunks that the search gives back, in full. It compared the question with ${report.total_chunks - report.other_visas.length} of ${count(report.total_chunks, "chunk")}.`),
       h("div", { class: "context" }, returned.map((item) => h("article", {},
         h("header", {}, h("h3", { dir: "auto" }, `${item.rank}. ${item.chunk.title || "No title"}`), score(item.score)),
         h("div", { class: "text", tabindex: "0", role: "region", "aria-label": `Chunk in position ${item.rank}` }, item.chunk.text),
@@ -57,10 +58,12 @@ function show(report) {
 }
 
 function ranking(views, report) {
+  // With two visas, the chunks that are given back do not all follow each other.
+  const both = report.visas.length > 1;
   const rows = views.flatMap((item) => [
-    item.rank === report.limit + 1 ? h("tr", { class: "cut" }, h("td", { colspan: 6 }, `The search stops here. The chunks below are not given back.`)) : null,
+    !both && item.rank === report.limit + 1 ? h("tr", { class: "cut" }, h("td", { colspan: 6 }, `The search stops here. The chunks below are not given back.`)) : null,
     h("tr", {},
-      h("td", { class: "number" }, item.rank),
+      h("td", { class: "number" }, item.rank, both && item.returned ? " ✓" : ""),
       h("td", {}, h("button", { type: "button", class: "link", dir: "auto", onclick: () => inspect(item, views, report) }, `${item.chunk.title || "No title"} (chunk ${item.chunk.number})`)),
       h("td", {}, score(item.score)),
       h("td", { class: "small" }, item.chunk.source),
@@ -69,16 +72,17 @@ function ranking(views, report) {
   ]).filter(Boolean);
   const hidden = views.reduce((total, item) => total + item.hidden_translations.length, 0);
   return h("section", { class: "card flush" },
-    h("div", { class: "card-head" }, h("h2", {}, "Ranked results"), h("p", { class: "muted small" }, hidden ? `${count(hidden, "chunk")} left out as a translation of another one` : "No translation was left out")),
+    h("div", { class: "card-head" }, h("h2", {}, "Ranked results"), h("p", { class: "muted small" }, hidden ? `${count(hidden, "chunk")} left out as a translation of another one` : "No translation was left out"),
+      both && h("p", { class: "muted small" }, `The question is about two visas, so the search gives back the best ${report.limit_per_visa} for each one. They have a ✓.`)),
     h("div", { class: "scroll" }, h("table", {},
       h("thead", {}, h("tr", {}, ["Rank", "Chunk", "Similarity", "Document", "Type", "Language"].map((name) => h("th", { scope: "col" }, name)))),
       h("tbody", {}, rows))));
 }
 
-function otherVisas({ other_visas: others, visas }) {
+function otherVisas({ other_visas: others }) {
   if (!others.length) return null;
   return h("details", { class: "card" }, h("summary", {}, `Not searched: ${count(others.length, "chunk")} about another visa`),
-    h("p", { class: "muted small" }, `The question is about this visa: ${visas.join(" and ")}. Without a visa in the question, the search takes tourist. The words and the labels are in app/rag/visas.py.`),
+    h("p", { class: "muted small" }, "The visa step above decided it. The label of each document is in app/rag/visas.py."),
     h("ul", { class: "rules" }, others.map(({ chunk, score: value }) => h("li", { dir: "auto" }, `${value.toFixed(3)}: ${chunk.title || "No title"} (chunk ${chunk.number}, ${chunk.source})`))));
 }
 
@@ -89,7 +93,7 @@ function inspect(item, views, report) {
     `Its similarity to the question is ${item.score.toFixed(3)}. The closest possible is 1, and the order depends only on this number.`,
     before && `It comes after chunk ${before.chunk.number} of ${before.chunk.source}, which has ${before.score.toFixed(3)}.`,
     next && `The next one has ${next.score.toFixed(3)}, a difference of ${(item.score - next.score).toFixed(3)}.`,
-    item.returned ? `It is in the first ${report.limit}, so the search gives it back.` : `It is below the first ${report.limit}, so the search does not give it back.`,
+    `It is ${item.returned ? "in" : "below"} the first ${report.visas.length > 1 ? `${report.limit_per_visa} for its visa` : report.limit}, so the search ${item.returned ? "gives it back" : "does not give it back"}.`,
     ...item.hidden_translations.map(({ chunk, score: other }) =>
       `It was kept instead of chunk ${chunk.number} (${language(chunk.language)}, ${other.toFixed(3)}), which says nearly the same thing in another language.`),
   ].filter(Boolean);

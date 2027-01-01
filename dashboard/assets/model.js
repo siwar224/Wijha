@@ -1,4 +1,4 @@
-import { api, badge, count, crumbs, date, facts, h, heading, language, notice, pages, score, showPage, stat, stats } from "./common.js";
+import { api, badge, count, crumbs, date, facts, h, heading, language, notice, pages, score, showPage, stat, stats, visaStep } from "./common.js";
 
 const key = decodeURIComponent(location.pathname.split("/")[2]);
 const RESULTS = {
@@ -48,12 +48,12 @@ showPage(async () => {
 
   return [
     crumbs(["Models generation"], [model.name]),
-    heading(model.name, model.active ? `Ask a question. The search finds ${report.texts} texts, and this model writes the answer from them.` : "This model is turned off. Its page stays for the report."),
+    heading(model.name, model.active ? `Ask a question. The search finds ${report.texts} texts, or ${report.texts_per_visa} for each visa if the question is about both, and this model writes the answer from them.` : "This model is turned off. Its page stays for the report."),
     notice(model.choice === "chosen" ? "info" : "", h("strong", {}, `${CHOICES[model.choice]}. `), model.choice_note),
     model.active && report.missing_keys.length > 0 && notice("bad", `To use this model, add ${report.missing_keys.join(" and ")} to the .env file, then restart the dashboard.`),
     model.active && h("form", { class: "card ask", onsubmit: ask },
       h("label", { for: "question" }, "Question in French, English or Arabic"), input, button,
-      h("p", { class: "muted small" }, `The question goes to Cloudflare for the search, then to ${model.provider} with the ${report.texts} texts. Wijha saves neither the question nor the answer, only the numbers.`)),
+      h("p", { class: "muted small" }, `The question goes to Groq, where Qwen finds its visa, to Cloudflare for the search, then to ${model.provider} with the texts. Wijha saves neither the question nor the answer, only the numbers.`)),
     answer, counters, comparison(report), details,
   ];
 });
@@ -104,7 +104,7 @@ function limits(report) {
     h("div", { class: "foot small muted" },
       h("p", {}, model.limits_note),
       h("p", {}, model.provider === "Groq"
-        ? "The estimate counts only the questions asked on this page since 00:00 UTC. If the customer app uses the same model, it shares these limits but is not counted here."
+        ? "The estimate counts only the questions asked on this page since 00:00 UTC. The visa step uses one Qwen request for each question, here and on the Retrieval page. It shares Qwen's limits but is not counted here, and neither is the customer app."
         : "The estimate counts only the questions asked on this page. The search also uses these neurons, to make the vectors, and is not counted here."),
       h("p", {}, "Official pages: ", model.sources.flatMap((source, index) => [index ? ", " : "", h("a", { href: source.url, target: "_blank", rel: "noreferrer" }, source.label)]), ".")));
 }
@@ -138,7 +138,7 @@ function about(report) {
     ["Model", h("code", {}, model.id)],
     ["Provider", model.provider],
     ["Stage", model.stage === "Preview" ? badge("warning", "Preview: can be withdrawn at short notice") : model.stage],
-    ["Texts given", `${report.texts}, the same for the three models`],
+    ["Texts given", `${report.texts}, or ${report.texts_per_visa} for each visa if the question is about both. The same for the three models`],
     ["Thinking before the answer", model.thinking],
     ["Longest answer", `${number(report.max_output_tokens)} tokens`],
     ["Price", `$${model.input_price.toFixed(2)} per million tokens in, $${model.output_price.toFixed(2)} per million tokens out${model.cached_price ? `, $${model.cached_price.toFixed(2)} for repeated text` : ""}`],
@@ -151,8 +151,9 @@ function about(report) {
 
 const seconds = (value) => `${value.toFixed(1)} s`;
 
-function show({ answer: written, context, usage }) {
+function show({ visa_step: step, answer: written, context, usage }) {
   return [
+    visaStep(step),
     h("section", { class: "card" }, h("h2", {}, "Answer"),
       h("p", {}, badge(...RESULTS[written.status])),
       h("p", { class: "text answer" }, written.text),

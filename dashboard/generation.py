@@ -11,10 +11,16 @@ from pydantic import BaseModel
 from app.config import Settings
 from app.llm.base import LLMError, LLMRateLimited, LLMRejected, LLMTimeout
 from app.rag.embeddings import MODEL, CloudflareEmbedder
-from app.rag.search import RESULTS, SearchResult, search
+from app.rag.search import RESULTS, RESULTS_PER_VISA, SearchResult, choose_best, search
 from app.rag.store import IndexNotReady, load_index
 from dashboard.answer import Answer, write_answer
-from dashboard.api import FoldersNeeded, SearchRequest, check_origin, get_embedder
+from dashboard.api import (
+    FoldersNeeded,
+    SearchRequest,
+    VisaNeeded,
+    check_origin,
+    get_embedder,
+)
 from dashboard.models import (
     MAX_OUTPUT_TOKENS,
     MODELS,
@@ -33,6 +39,7 @@ from dashboard.usage import (
     load_entries,
     save_entry,
 )
+from dashboard.visa import VisaStep
 from scripts.build_index import INDEX
 from scripts.try_embeddings import explain
 
@@ -81,6 +88,8 @@ class ModelReport(BaseModel):
     read_on: date
     missing_keys: list[str]
     texts: int
+    # For each visa, when the question is about several.
+    texts_per_visa: int
     max_output_tokens: int
     today: Total
     total: Total
@@ -122,6 +131,7 @@ def show_model(model: ModelNeeded, settings: SettingsNeeded, file: UsageFile) ->
         read_on=READ_ON,
         missing_keys=find_missing_keys(model, settings),
         texts=RESULTS,
+        texts_per_visa=RESULTS_PER_VISA,
         max_output_tokens=MAX_OUTPUT_TOKENS,
         today=today,
         total=add_up(entries, model),
@@ -137,6 +147,7 @@ def show_model(model: ModelNeeded, settings: SettingsNeeded, file: UsageFile) ->
 
 
 class WrittenAnswer(BaseModel):
+    visa_step: VisaStep
     answer: Answer
     # The texts that the model received, in order.
     context: list[SearchResult]
@@ -153,13 +164,19 @@ def create_answer(
     folders: FoldersNeeded,
     embedder: Annotated[CloudflareEmbedder, Depends(get_embedder)],
     transport: Annotated[httpx.BaseTransport | None, Depends(get_transport)],
+    find_visa: VisaNeeded,
 ) -> WrittenAnswer:
     if not model.active:
         raise HTTPException(409, f"{model.name} is turned off: it was not chosen.")
     if missing := find_missing_keys(model, settings):
         raise HTTPException(503, f"Add {' and '.join(missing)} to .env, then restart.")
     try:
-        context = search(request.question, embedder, load_index(folders.index, MODEL))
+        index = load_index(folders.index, MODEL)
+        step = find_visa(request.question)
+        visas = set(step.visas)
+        # The whole ranking, so that each visa can have its own best texts.
+        found = search(request.question, embedder, index, len(index.entries), visas)
+        context = choose_best(found, visas)
     except IndexNotReady as error:
         raise HTTPException(503, str(error)) from None
     except LLMError as error:
@@ -171,7 +188,12 @@ def create_answer(
     client = create_client(model, settings, recorder)
     result = "failed"
     try:
-        answer = write_answer(client, request.question, [found.chunk for found in context])
+        answer = write_answer(
+            client,
+            request.question,
+            [item.chunk for item in context],
+            compares_visas=len(visas) > 1,
+        )
         result = answer.status
     except LLMError as error:
         raise HTTPException(
@@ -182,7 +204,9 @@ def create_answer(
         # A failed question counts too: it can use up a limit.
         entry = recorder.to_entry(model, result)
         save_entry(entry, file)
-    return WrittenAnswer(answer=answer, context=context, usage=count_entry(entry, model))
+    return WrittenAnswer(
+        visa_step=step, answer=answer, context=context, usage=count_entry(entry, model)
+    )
 
 
 def explain_failure(error: LLMError, model: AnswerModel, recorder: Recorder) -> str:

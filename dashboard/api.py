@@ -28,6 +28,7 @@ from dashboard import evaluation as evals
 from dashboard.documents import Folders, Status, UploadRefused
 from dashboard.retrieval import SearchReport, explain_search
 from dashboard.tokens import TokenCounter, get_token_counter
+from dashboard.visa import VisaFinder, VisaStep, get_visa_finder
 from evals.run_search import LABELS_FILE, Label, LabelsOutdated, Question, Result, load_labels, load_questions
 from scripts.build_index import INDEX
 from scripts.chunk_documents import CHUNKS
@@ -76,6 +77,7 @@ def get_embedder() -> CloudflareEmbedder:
 
 
 FoldersNeeded = Annotated[Folders, Depends(get_folders)]
+VisaNeeded = Annotated[VisaFinder, Depends(get_visa_finder)]
 
 
 def read_index(folders: FoldersNeeded) -> Index | None:
@@ -368,6 +370,7 @@ class SearchRequest(BaseModel):
 
 
 class SearchAnswer(SearchReport):
+    visa_step: VisaStep
     # File name -> document ID, to open the document of a chunk.
     documents: dict[str, str]
     question_tokens: int | None
@@ -387,15 +390,19 @@ def create_search(
     embedder: Annotated[CloudflareEmbedder, Depends(get_embedder)],
     folders: FoldersNeeded,
     count: CounterNeeded,
+    find_visa: VisaNeeded,
 ) -> SearchAnswer:
     try:
-        report = explain_search(request.question, embedder, load_index(folders.index, MODEL))
+        index = load_index(folders.index, MODEL)
+        step = find_visa(request.question)
+        report = explain_search(request.question, embedder, index, set(step.visas))
     except IndexNotReady as error:
         raise HTTPException(503, str(error)) from None
     except LLMError as error:
         raise HTTPException(502, f"Cloudflare: {explain(error)}") from None
     return SearchAnswer(
         **report.model_dump(),
+        visa_step=step,
         documents=find_ids(folders),
         question_tokens=count(report.question),
         tokens=[count(result.chunk.text) for result in report.results],

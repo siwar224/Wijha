@@ -5,7 +5,7 @@ import pytest
 
 from app.rag.embeddings import MODEL
 from app.rag.schemas import Chunk
-from app.rag.search import search
+from app.rag.search import SearchResult, choose_best, search
 from app.rag.store import Entry, Index
 from app.rag.visas import DOCUMENT_VISAS, find_label_problem, find_visas
 
@@ -75,3 +75,21 @@ def test_searches_only_the_documents_of_the_visa(find, question, expected):
 def test_a_bad_label_says_what_to_do(find, source, problem):
     assert problem in find_label_problem(source)
     assert "app/rag/visas.py" in find_label_problem(source)
+
+
+def test_a_question_about_two_visas_gets_the_best_texts_of_each(monkeypatch):
+    for source, label in {"study.pdf": "study", "tourism.pdf": "tourist", "fees.pdf": "all"}.items():
+        monkeypatch.setitem(DOCUMENT_VISAS, source, label)
+    # The study document has the best places, as in the real one.
+    sources = ["study.pdf"] * 9 + ["fees.pdf"] + ["tourism.pdf"] * 6
+    found = [
+        SearchResult(chunk=Chunk(source=source, number=n, title="", text="text"), score=1 - n / 100)
+        for n, source in enumerate(sources, start=1)
+    ]
+
+    def numbers(*visas):
+        return [item.chunk.number for item in choose_best(found, set(visas))]
+
+    # Text 10 is for every visa. It takes one of the four places of the tourist visa.
+    assert numbers("study", "tourist") == [1, 2, 3, 4, 10, 11, 12, 13]
+    assert numbers("study") == [1, 2, 3, 4, 5]

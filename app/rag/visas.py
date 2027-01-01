@@ -54,10 +54,15 @@ ARABIC_START = "[وف]?(?:لل|[بلك]?ال|[بلك])?"
 
 
 def find_visas(question: str) -> set[str]:
-    """Every visa that the question names, or the default one. It only looks for words: it
-    does not know if the student is the customer or the customer's brother."""
+    """The visas to search for: the ones that the question names, or the default one."""
+    return find_named_visas(question) or {DEFAULT_VISA}
+
+
+def find_named_visas(question: str) -> set[str]:
+    """Every visa that the question names. It only looks for words: it does not know if the
+    student is the customer or the customer's brother."""
     text = _simplify(question)
-    return {visa for visa, words in PATTERNS.items() if words.search(text)} or {DEFAULT_VISA}
+    return {visa for visa, words in PATTERNS.items() if words.search(text)}
 
 
 def is_for(source: str, visas: set[str]) -> bool:
