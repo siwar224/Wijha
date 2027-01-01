@@ -27,6 +27,7 @@ showPage(async () => {
     crumbs(["Documents"]),
     heading("Documents", "The files that Wijha can search. Open one to see how it was read and cut.", button, chooser),
     message,
+    ...documents.filter((item) => item.visa_problem).map((item) => notice("bad", `${item.name}: ${item.visa_problem}.`)),
     documents.length ? list(documents)
       : empty("No document yet", `Add a file to start: ${settings.formats.join(", ")}. It stays in the documents folder on this computer.`),
   ];
@@ -67,7 +68,7 @@ function list(documents) {
 
 function row(item) {
   return h("tr", {},
-    h("td", {}, h("a", { href: `/documents/${item.id}` }, item.name), item.folder && h("div", { class: "muted small" }, item.folder)),
+    h("td", {}, h("a", { href: `/documents/${item.id}` }, item.name), h("div", { class: "muted small" }, item.folder && `${item.folder} · `, `Visa: ${item.visa ?? "no label"}`)),
     h("td", {}, item.format.toUpperCase()),
     h("td", { class: "nowrap number" }, size(item.size)),
     h("td", { class: "nowrap number" }, date(item.added_at)),

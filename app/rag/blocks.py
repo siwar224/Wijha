@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from itertools import pairwise
 from typing import Literal, NamedTuple
 
-from app.rag.cleaning import LIST_POINT
+from app.rag.cleaning import LIST_POINT, SENTENCE_END
 from app.rag.language import Language, find_language
 from app.rag.schemas import Page
 
@@ -29,6 +29,8 @@ class Line(NamedTuple):
     page: int | None
     # The file name, if the line refers to a picture.
     image: str | None = None
+    # It continues the point of a list above it: the two must not be cut apart.
+    continues: bool = False
 
 
 @dataclass
@@ -141,14 +143,40 @@ def add_block(blocks: list[Block], new: Block) -> None:
             del blocks[start + 1 :]
             for block in between:
                 if block.kind != "pictures":
-                    blocks[start].lines += block.lines
-            blocks[start].lines += new.lines
+                    continue_list(blocks[start], block.lines)
+            continue_list(blocks[start], new.lines)
             blocks += [block for block in between if block.kind == "pictures"]
             return
     elif new.kind in ("table", "pictures") and blocks and blocks[-1].kind == new.kind:
         blocks[-1].lines += new.lines
         return
+    elif new.kind == "paragraph":
+        cut = list_cut_by_page(blocks, new)
+        if cut is not None:
+            continue_list(cut, new.lines)
+            return
     blocks.append(new)
+
+
+def continue_list(block: Block, lines: list[Line]) -> None:
+    """Add lines to a list. In a numbered list, a line without a number goes with its point."""
+    numbered = block.last_number > 0
+    for line in lines:
+        block.lines.append(line._replace(continues=numbered and not NUMBER.match(line.text)))
+
+
+def list_cut_by_page(blocks: list[Block], new: Block) -> Block | None:
+    """The numbered list whose last sentence stops at the end of the page above new."""
+    # The pictures are always written at the end of their page.
+    above = next((block for block in reversed(blocks) if block.kind != "pictures"), None)
+    page = new.lines[0].page
+    if above is None or above.kind != "list" or not above.last_number or page is None:
+        return None
+    if above.lines[-1].page != page - 1 or above.lines[-1].text.endswith(SENTENCE_END):
+        return None
+    # Some lists have no final punctuation at all: then its absence says nothing.
+    others = above.lines[:-1]
+    return above if all(line.text.endswith(SENTENCE_END) for line in others) else None
 
 
 def list_to_continue(blocks: list[Block], new: Block) -> int | None:

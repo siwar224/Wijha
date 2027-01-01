@@ -12,6 +12,7 @@ from app.rag.embeddings import MODEL
 from app.rag.loaders import load_document
 from app.rag.schemas import Chunk
 from app.rag.store import save_index
+from app.rag.visas import DOCUMENT_VISAS
 from dashboard import api, evaluation, ground_truth
 from dashboard.documents import Folders
 from dashboard.server import ROUTES, app
@@ -219,6 +220,33 @@ def test_the_search_shows_every_chunk_and_what_was_left_out(client, folders):
     assert hidden["score"] == pytest.approx(math.cos(math.radians(5)))
 
 
+def test_the_search_shows_the_chunks_about_another_visa(client, folders, monkeypatch):
+    monkeypatch.setitem(DOCUMENT_VISAS, "study.html", "study")
+    study = [chunk(n).model_copy(update={"source": "study.html"}) for n in (1, 2)]
+    vectors = [direction(degrees) for degrees in (40, 20, 10)]
+    save_index([chunk(1), *study], vectors, MODEL, folders.index)
+
+    report = client.post("/api/searches", json={"question": "How much is it?"}).json()
+
+    assert report["visas"] == ["tourist"]
+    assert [item["chunk"]["source"] for item in report["results"]] == ["visa.html"]
+    assert [item["chunk"]["number"] for item in report["other_visas"]] == [2, 1]
+    [problem] = report["label_problems"]
+    assert problem.startswith("visa.html: it has no visa label")
+
+
+def test_the_documents_page_says_when_a_visa_label_is_missing(client, folders, monkeypatch):
+    monkeypatch.setitem(DOCUMENT_VISAS, "study.html", "study")
+    write(folders)
+    write(folders, "study.html")
+
+    documents = {item["name"]: item for item in client.get("/api/documents").json()}
+
+    assert (documents["study.html"]["visa"], documents["study.html"]["visa_problem"]) == ("study", None)
+    assert documents["visa.html"]["visa"] is None
+    assert "no visa label" in documents["visa.html"]["visa_problem"]
+
+
 def test_a_failed_search_says_why_and_does_not_log_the_question(client, folders, caplog):
     save_index([chunk(1)], [direction(0)], MODEL, folders.index)
     app.dependency_overrides[api.get_embedder] = lambda: FakeEmbedder(LLMRejected(401))
@@ -288,6 +316,16 @@ def test_runs_are_compared_when_the_chunks_change(client, small_test):
     history = client.get("/api/evaluation").json()["history"]
 
     assert [run["all"]["hit_1"] for run in history["runs"]] == [0, 1]
+    assert [(c["id"], c["before"], c["after"]) for c in history["changes"]] == [("q1", 2, 1)]
+
+
+def test_runs_are_compared_when_only_the_search_changes(client, small_test, monkeypatch):
+    client.post("/api/evaluation/runs")
+    monkeypatch.setattr("app.rag.search.similarity", lambda a, b: -a[0] * b[0])
+    client.post("/api/evaluation/runs")
+
+    history = client.get("/api/evaluation").json()["history"]
+
     assert [(c["id"], c["before"], c["after"]) for c in history["changes"]] == [("q1", 2, 1)]
 
 

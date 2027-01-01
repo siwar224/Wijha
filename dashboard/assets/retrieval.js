@@ -39,9 +39,10 @@ function show(report) {
   const returned = views.filter((item) => item.returned);
   if (!views.length) return [empty("The index is empty", "Add a document, then run python -m scripts.build_index.")];
   return [
+    ...report.label_problems.map((problem) => notice("bad", problem)),
     h("section", { class: "card" }, h("h2", {}, "User query"),
       h("p", { class: "text" }, report.question),
-      h("p", { class: "muted small" }, `Detected language: ${language(report.language)} ${report.question_tokens === null ? "" : `· ${count(report.question_tokens, "token")} `}· Compared with ${count(report.total_chunks, "chunk")} · Model: ${report.model}`)),
+      h("p", { class: "muted small" }, `Detected language: ${language(report.language)} ${report.question_tokens === null ? "" : `· ${count(report.question_tokens, "token")} `}· Visa: ${report.visas.join(" and ")} · Compared with ${report.total_chunks - report.other_visas.length} of ${count(report.total_chunks, "chunk")} · Model: ${report.model}`)),
     h("section", { class: "card" }, h("h2", {}, "Retrieved context"),
       h("p", { class: "muted small" }, `The ${returned.length} chunks that the search gives back, in full.`),
       h("div", { class: "context" }, returned.map((item) => h("article", {},
@@ -51,7 +52,8 @@ function show(report) {
     h("section", { class: "card" }, h("h2", {}, "Generated answer"),
       h("p", { class: "muted" }, "This page only tests the search. To get an answer written from these chunks, choose a model:"), modelLinks()),
     ranking(views, report),
-  ];
+    otherVisas(report),
+  ].filter(Boolean);
 }
 
 function ranking(views, report) {
@@ -67,10 +69,17 @@ function ranking(views, report) {
   ]).filter(Boolean);
   const hidden = views.reduce((total, item) => total + item.hidden_translations.length, 0);
   return h("section", { class: "card flush" },
-    h("div", { class: "card-head" }, h("h2", {}, "Ranked results"), h("p", { class: "muted small" }, hidden ? `${count(hidden, "chunk")} left out as a translation of another one` : "No chunk was left out")),
+    h("div", { class: "card-head" }, h("h2", {}, "Ranked results"), h("p", { class: "muted small" }, hidden ? `${count(hidden, "chunk")} left out as a translation of another one` : "No translation was left out")),
     h("div", { class: "scroll" }, h("table", {},
       h("thead", {}, h("tr", {}, ["Rank", "Chunk", "Similarity", "Document", "Type", "Language"].map((name) => h("th", { scope: "col" }, name)))),
       h("tbody", {}, rows))));
+}
+
+function otherVisas({ other_visas: others, visas }) {
+  if (!others.length) return null;
+  return h("details", { class: "card" }, h("summary", {}, `Not searched: ${count(others.length, "chunk")} about another visa`),
+    h("p", { class: "muted small" }, `The question is about this visa: ${visas.join(" and ")}. Without a visa in the question, the search takes tourist. The words and the labels are in app/rag/visas.py.`),
+    h("ul", { class: "rules" }, others.map(({ chunk, score: value }) => h("li", { dir: "auto" }, `${value.toFixed(3)}: ${chunk.title || "No title"} (chunk ${chunk.number}, ${chunk.source})`))));
 }
 
 function inspect(item, views, report) {

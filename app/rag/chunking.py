@@ -4,11 +4,11 @@
 
 The cuts follow the structure of the document:
 1. A new title or a new language starts a new chunk.
-2. A numbered list or a table has its own chunk, with the sentence that introduces it
-   and the short note that follows it.
+2. A numbered list or a table stays with the sentence that introduces it, the short note
+   that follows it, and the description above it if everything fits in one chunk.
 3. The rest is grouped, without cutting a paragraph or a list.
 4. Only what is longer than max_characters is cut: between two points or two rows
-   first, then between two sentences.
+   first, then between two sentences. A point is cut only if it is too long alone.
 """
 
 import re
@@ -148,10 +148,13 @@ def length(lines: list[Line]) -> int:
 
 def can_join(group: Group, block: Block, max_characters: int) -> bool:
     size = length(all_lines(block))
+    # Even if the list is too long and will be cut: its first part keeps the short text.
+    if stands_alone(block) and not group.closed and length(group.lines) <= SHORT:
+        return True
     if len(group.title) + 2 + length(group.lines) + size > max_characters:
         return False
     if stands_alone(block):
-        return not group.closed and length(group.lines) <= SHORT
+        return not group.closed
     if group.closed:
         return block.kind == "paragraph" and group.notes + size <= SHORT
     return True
@@ -162,7 +165,7 @@ def add_to_group(group: Group, block: Block) -> None:
         group.notes += length(block.lines)
     elif stands_alone(block):
         group.closed = True
-    if not group.lines and block.kind in ("list", "table"):
+    if stands_alone(block) or (not group.lines and block.kind == "list"):
         repeated = [block.intro] if block.intro else []
         if block.kind == "table":
             repeated.append(block.lines[0])  # The names of the columns.
@@ -184,12 +187,25 @@ def cut_group(group: Group, max_characters: int) -> list[list[Line]]:
     room = max(room - length(repeated), 1)
 
     parts: list[list[Line]] = [[]]
-    for line in group.lines:
-        for piece in cut_line(line, room):
-            if parts[-1] and length(parts[-1]) + len(piece.text) > room:
+    for point in join_points(group.lines):
+        whole = length(point) - 1 <= room
+        pieces = [point] if whole else [[part] for line in point for part in cut_line(line, room)]
+        for piece in pieces:
+            if parts[-1] and length(parts[-1]) + length(piece) - 1 > room:
                 parts.append([])
-            parts[-1].append(piece)
+            parts[-1] += piece
     return [parts[0]] + [repeated + part for part in parts[1:]]
+
+
+def join_points(lines: list[Line]) -> list[list[Line]]:
+    """Put each point of a list with the lines that continue it. Other lines stay alone."""
+    points: list[list[Line]] = []
+    for line in lines:
+        if line.continues and points:
+            points[-1].append(line)
+        else:
+            points.append([line])
+    return points
 
 
 def cut_line(line: Line, room: int) -> Iterator[Line]:

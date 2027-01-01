@@ -36,7 +36,7 @@ class SavedRun(BaseModel):
 
 
 class PastRun(BaseModel):
-    """What stays of a run when the chunks change, to compare before and after."""
+    """What stays of a run when the chunks or the search change, to compare before and after."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -114,7 +114,7 @@ def run_evaluation(
     history_file: Path,
 ) -> None:
     """Search every question and save the result. The last run is replaced, but its
-    positions stay in the history if it was made with other chunks."""
+    positions stay in the history if the chunks or the positions changed since."""
     results = evaluate(questions, labels, embedder, index)
     run = SavedRun(
         ran_at=datetime.now(UTC),
@@ -126,7 +126,10 @@ def run_evaluation(
 
     history = load_history(history_file)
     last = history.runs[-1] if history.runs else None
-    if last and (last.chunks_fingerprint, last.model) == (run.chunks_fingerprint, run.model):
+    positions = {r.question.id: r.position for r in results if r.label.right}
+    if last and (last.chunks_fingerprint, last.model, last.positions) == (
+        run.chunks_fingerprint, run.model, positions
+    ):  # fmt: skip
         return
     history.runs.append(
         PastRun(
@@ -134,7 +137,7 @@ def run_evaluation(
             model=run.model,
             chunks_fingerprint=run.chunks_fingerprint,
             chunks=len(index.entries),
-            positions={r.question.id: r.position for r in results if r.label.right},
+            positions=positions,
             best_scores={r.question.id: round(r.best_score, 3) for r in results},
         )
     )

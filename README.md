@@ -276,6 +276,8 @@ python -m dashboard.server
 
 Then open http://127.0.0.1:8002. It is only for developers: it can only be reached from your computer and is not in the Docker image. Searching and running the evaluation send the questions to Cloudflare. To count tokens, it downloads the tokenizer of BGE-M3 once (17 MB).
 
+Each document has a visa label, such as tourist or study, in `app/rag/visas.py`. The search finds the visa in the question and skips the documents about another one. A question without a visa counts as tourist. The index script and the dashboard warn about a document without a label.
+
 Under "Models generation", one page for each of three models writes an answer from the 5 texts that the search finds, and counts its questions, tokens and estimated cost. Each question goes to Cloudflare for the search, then to Groq or Cloudflare with the texts. Only the numbers are saved, in `index/model_usage.jsonl`, never the question or the answer. The customer app does not use these answers.
 
 ## Project structure

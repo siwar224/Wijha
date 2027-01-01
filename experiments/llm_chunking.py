@@ -1,6 +1,6 @@
 """Experiment: an LLM decides where to cut one document, and the code does the cutting.
 
-    python -m experiments.llm_chunking student
+    python -m experiments.llm_chunking student enrolment
 
 The model only gives line numbers and titles. The code copies the lines, so the model
 cannot change a word. Nothing in chunks/, index/ or app/ is changed: the results go to
@@ -26,12 +26,16 @@ DOCUMENTS = {
     "enrolment": "scheda_informativa_visto_studio_immatricolazione_ENG_FRA_"
     "Study University Enrolment.pdf",
     "student": "scheda_informativa_visto_studio_ENG_FRA_student.pdf",
+    "tourism": "scheda_informativa_visto_turismo-ENG-FRA.pdf",
+    "photo": "Annex_A-Photograph_Guidelines.pdf",
+    "contacts": "Contacts – Ambasciata d'Italia Tunisi.html",
+    "cost": "Cost for a visa and how to pay – Ambasciata d'Italia Tunisi.html",
 }
 
-PAGE_MARK = re.compile(r"===== .+, page (\d+) =====")
+PAGE_MARK = re.compile(r"===== .+?(?:, page (\d+))? =====")
 RUNS = 2
-# The limit is 8,000 tokens per minute, and one run needs most of it.
-WAIT_SECONDS = 75
+# The limit is 8,000 tokens per minute. Wait if less than this is left.
+TOKENS_NEEDED = 6000
 
 
 class Line(NamedTuple):
@@ -89,7 +93,7 @@ def read_lines(file: Path) -> list[Line]:
     page = 0
     for text in file.read_text(encoding="utf-8").split("\n"):
         if mark := PAGE_MARK.fullmatch(text):
-            page = int(mark[1])
+            page = int(mark[1] or 0)
         elif text.strip():
             lines.append(Line(len(lines) + 1, page, text))
     return lines
@@ -123,6 +127,14 @@ def find_problems(cuts: list[Cut], total: int) -> list[str]:
     return problems
 
 
+def wait_for_tokens(recorder: Recorder) -> None:
+    window = recorder.tokens_per_minute
+    if window and window.remaining < TOKENS_NEEDED:
+        # Only until enough is free again: the count goes up little by little.
+        missing = (TOKENS_NEEDED - window.remaining) / window.limit * 60
+        time.sleep(missing + 1)
+
+
 def run_once(lines: list[Line]) -> Run:
     model = MODELS["qwen"]
     recorder = Recorder()
@@ -133,7 +145,7 @@ def run_once(lines: list[Line]) -> Run:
     # One more try if the answer is invalid.
     for attempt in range(2):
         if attempt:
-            time.sleep(WAIT_SECONDS)
+            wait_for_tokens(recorder)
         reply = client.complete(system, number_lines(lines), Cuts)
         try:
             chunks = Cuts.model_validate_json(reply.text).chunks
@@ -141,6 +153,7 @@ def run_once(lines: list[Line]) -> Run:
         except ValidationError:
             problems = ["It was not the JSON object that was asked for."]
         if not problems:
+            wait_for_tokens(recorder)
             return Run(
                 chunks=chunks,
                 refused=refused,
@@ -160,23 +173,21 @@ def run_once(lines: list[Line]) -> Run:
 
 
 def main() -> None:
-    key = sys.argv[1]
-    lines = read_lines(parsed_file(key))
-    folder = results_folder(key)
-    folder.mkdir(parents=True, exist_ok=True)
-    for number in range(1, RUNS + 1):
-        file = folder / f"run_{number}.json"
-        if file.exists():
-            print(f"KEPT     {file.name}: already done, no new call")
-            continue
-        if number > 1:
-            time.sleep(WAIT_SECONDS)
-        run = run_once(lines)
-        file.write_text(run.model_dump_json(indent=1), encoding="utf-8")
-        print(
-            f"OK       {file.name}: {len(run.chunks)} chunks, {run.requests} request(s), "
-            f"{run.input_tokens} + {run.output_tokens} tokens, {run.seconds:.1f} s"
-        )
+    for key in sys.argv[1:]:
+        lines = read_lines(parsed_file(key))
+        folder = results_folder(key)
+        folder.mkdir(parents=True, exist_ok=True)
+        for number in range(1, RUNS + 1):
+            file = folder / f"run_{number}.json"
+            if file.exists():
+                print(f"KEPT     {key} {file.name}: already done, no new call")
+                continue
+            run = run_once(lines)
+            file.write_text(run.model_dump_json(indent=1), encoding="utf-8")
+            print(
+                f"OK       {key} {file.name}: {len(run.chunks)} chunks, {run.requests} "
+                f"request(s), {run.input_tokens} + {run.output_tokens} tokens"
+            )
 
 
 if __name__ == "__main__":

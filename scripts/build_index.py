@@ -16,6 +16,7 @@ from app.rag.embeddings import MODEL, CloudflareEmbedder
 from app.rag.loaders import LOADERS, DocumentError, load_document
 from app.rag.schemas import Chunk
 from app.rag.store import save_index
+from app.rag.visas import find_label_problem
 from scripts.chunk_documents import print_problems
 from scripts.parse_documents import DOCUMENTS, ROOT, find_documents
 from scripts.try_embeddings import explain
@@ -40,6 +41,8 @@ def read_chunks(documents: Path) -> tuple[list[Chunk], int]:
         chunks += found
         print(f"OK       {file.name}: {len(found)} chunk(s)")
         print_problems(found)
+        if problem := find_label_problem(file.name):
+            print(f"WARNING  {file.name}: {problem}")
     return chunks, failed
 
 

@@ -1,7 +1,8 @@
 """Find the chunks that are closest in meaning to a question.
 
 The question becomes a vector, made by the same model as the chunks. Then plain math
-compares it with every saved vector. No model chooses the chunks.
+compares it with the saved vectors of the documents for the customer's visa. No model
+chooses the chunks.
 """
 
 import math
@@ -13,6 +14,7 @@ from app.rag.embeddings import Vector
 from app.rag.language import find_language
 from app.rag.schemas import Chunk
 from app.rag.store import Entry, Index
+from app.rag.visas import find_visas, is_for
 
 # How many chunks a search gives back.
 RESULTS = 5
@@ -46,7 +48,10 @@ def search(
     """Give the best chunks, the closest first. The same content never comes twice."""
     [vector] = embedder.embed([question])
     language = find_language(question)
-    scored = [(similarity(vector, entry.vector), entry) for entry in index.entries]
+    # The papers of two visas look alike, so a good score does not show the wrong visa.
+    visas = find_visas(question)
+    entries = [entry for entry in index.entries if is_for(entry.chunk.source, visas)]
+    scored = [(similarity(vector, entry.vector), entry) for entry in entries]
 
     # Chunks in the language of the question go first, then the closest ones. So when a
     # chunk and its translation meet, the one that stays is the best for this customer.

@@ -1,12 +1,14 @@
 {
-  "labelled_by": "Claude, from the chunk texts only, before any search on these questions. On 2027-01-01 the contact page was added: none of its chunks answers one of these questions.",
+  "labelled_by": "Claude, from the chunk texts only, before any search on these questions. On 2027-01-01 the contact page was added: none of its chunks answers one of these questions. The two student visa documents were added the same day: the older chunks are the same, but the new chunks were not checked against these questions.",
   "rule": "A chunk is right if a person who reads only this chunk can answer the question. An empty list means that no chunk answers.",
-  "chunks_fingerprint": "79e4f70f2f9efd500baff9cb163037afaab1662c3719ec133177188646b43b5b",
+  "chunks_fingerprint": "e622025ca7c74d8338368ddd26958465ddcdf3106a43b5ff0e4548104ee16818",
   "documents": {
     "photo": "Annex_A-Photograph_Guidelines.pdf",
     "cost": "Cost for a visa and how to pay – Ambasciata d'Italia Tunisi.html",
     "tourism": "scheda_informativa_visto_turismo-ENG-FRA.pdf",
-    "contacts": "Contacts – Ambasciata d'Italia Tunisi.html"
+    "contacts": "Contacts – Ambasciata d'Italia Tunisi.html",
+    "study": "scheda_informativa_visto_studio_ENG_FRA_student.pdf",
+    "enrolment": "scheda_informativa_visto_studio_immatricolazione_ENG_FRA_Study University Enrolment.pdf"
   },
   "labels": [
     {"id": "q01", "right": ["tourism 2", "tourism 4"]},

@@ -22,6 +22,7 @@ from app.rag.loaders import LOADERS
 from app.rag.schemas import Chunk, Text
 from app.rag.search import RESULTS, SAME_CONTENT
 from app.rag.store import Index, IndexNotReady, load_index
+from app.rag.visas import DOCUMENT_VISAS, find_label_problem
 from dashboard import documents as docs
 from dashboard import evaluation as evals
 from dashboard.documents import Folders, Status, UploadRefused
@@ -113,6 +114,9 @@ class DocumentSummary(BaseModel):
     pages: int | None
     chunks: int
     error: str | None
+    # None if the document has no visa label. The problem then says what to do.
+    visa: str | None
+    visa_problem: str | None
 
 
 class Step(BaseModel):
@@ -139,6 +143,8 @@ def summarize(file: Path, folders: Folders, index: Index | None) -> DocumentSumm
         pages=len(numbered) or None,
         chunks=len(parsed.chunks) if parsed else 0,
         error=parsed.error if parsed else None,
+        visa=DOCUMENT_VISAS.get(file.name),
+        visa_problem=find_label_problem(file.name),
     )
 
 

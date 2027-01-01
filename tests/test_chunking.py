@@ -27,12 +27,14 @@ def points(first: int, last: int) -> str:
 
 # About 370 characters: too long to be a note beside a list.
 LONG = "The pass is for the visitors of the city. " * 9
+# About 1,900 characters: almost a whole chunk, so nothing else fits with it.
+FULL = LONG * 5 + "It is not for the residents of the city or of the small towns near it."
 
 
 def test_a_numbered_list_stays_whole_across_two_pages():
     chunks = chunk_pages(
         [
-            page(f"{LONG}\n\nYou must submit:\n\n{points(1, 6)}", 1, [(None, "CITY PASS FOR ALL")]),
+            page(f"{FULL}\n\nYou must submit:\n\n{points(1, 6)}", 1, [(None, "CITY PASS FOR ALL")]),
             page(f"{points(7, 10)}\n\n{LONG}", 2),
         ]
     )
@@ -44,7 +46,7 @@ def test_a_numbered_list_stays_whole_across_two_pages():
 
 
 def test_each_chunk_starts_with_the_title_written_beside_the_logo():
-    chunks = chunk_pages([page(f"{LONG}\n\n{points(1, 3)}", 1, [(None, "CITY PASS FOR ALL")])])
+    chunks = chunk_pages([page(f"{FULL}\n\n{points(1, 3)}", 1, [(None, "CITY PASS FOR ALL")])])
 
     assert len(chunks) == 2
     assert all(chunk.text.startswith("CITY PASS FOR ALL\n\n") for chunk in chunks)
@@ -57,6 +59,54 @@ def test_a_short_note_stays_with_its_list():
 
     assert len(chunks) == 2
     assert chunks[0].text.endswith("This list is not complete.")
+
+
+def test_a_description_stays_with_its_list_when_both_fit():
+    chunks = chunk_pages([page(f"# Pass\n{LONG}\nYou must submit:\n{points(1, 3)}", None)])
+
+    assert len(chunks) == 1
+    assert chunks[0].text.startswith("Pass\n\nThe pass is for")
+    assert "3) the document" in chunks[0].text
+
+
+def test_a_short_description_stays_with_the_first_part_of_a_long_list():
+    text = f"# Pass\nFor the visitors.\nYou must submit:\n{points(1, 30)}"
+    chunks = chunk_pages([page(text, None)], max_characters=400)
+
+    assert "\n\nFor the visitors.\nYou must submit:\n1) " in chunks[0].text
+    assert all("\n\nYou must submit:\n" in chunk.text for chunk in chunks[1:])
+    assert all("For the visitors." not in chunk.text for chunk in chunks[1:])
+
+
+def test_a_point_is_never_cut_from_the_lines_that_continue_it():
+    details = "This must come from the bank of the visitor. " * 2
+    lines = [f"{n}) the document number {n}:\n{details}\n{details}" for n in range(1, 8)]
+    chunks = chunk_pages([page("\n".join([*lines, "8) the photo."]), None)], max_characters=500)
+
+    assert len(chunks) > 1
+    for number in range(1, 8):
+        chunk = next(c.text for c in chunks if f"number {number}:" in c.text)
+        after = chunk.split(f"number {number}:\n")[1].split("\n")
+        assert after[:2] == [details.strip()] * 2
+
+
+def test_a_point_cut_by_the_end_of_a_page_is_put_back_together():
+    first = f"{points(1, 2)}\n\n3) a paper of the bank, with the amount that is on the website"
+    rest = "Museum of Tunis on the page of the prices. It is free for the students."
+    chunks = chunk_pages([page(first, 1), page(f"{rest}\n\n{FULL}", 2)])
+
+    assert len(chunks) == 2
+    assert chunks[0].text.endswith(f"on the website\n{rest}")
+
+
+def test_a_new_page_after_a_finished_point_is_not_part_of_the_list():
+    finished = chunk_pages([page(points(1, 3), 1), page(FULL, 2)])
+    # No point of this list has final punctuation, so the last one may be complete.
+    bare = chunk_pages([page("1) the form\n\n2) the photo\n\n3) the card", 1), page(FULL, 2)])
+
+    assert [len(finished), len(bare)] == [2, 2]
+    assert finished[0].text.endswith("number 3;")
+    assert bare[0].text.endswith("3) the card")
 
 
 def test_a_page_header_does_not_cut_a_list():
@@ -136,7 +186,7 @@ def test_titles_are_not_guessed_when_the_page_marks_them():
 
 def test_a_table_keeps_what_explains_it():
     chunks = chunk_pages(
-        [page(f"# Price\n{LONG}\nPaid in cash.\nAge | Price\nAdult | 10\nPlus 2 for the card.", None)]
+        [page(f"# Price\n{FULL}\nPaid in cash.\nAge | Price\nAdult | 10\nPlus 2 for the card.", None)]
     )
 
     assert len(chunks) == 2

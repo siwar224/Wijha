@@ -11,6 +11,7 @@ from app.rag.language import Language, find_language
 from app.rag.schemas import Chunk
 from app.rag.search import RESULTS, Embedder, search, similarity
 from app.rag.store import Index
+from app.rag.visas import find_label_problem, find_visas, is_for
 
 
 class RankedChunk(BaseModel):
@@ -34,7 +35,13 @@ class SearchReport(BaseModel):
     model: str
     limit: int
     total_chunks: int
+    # The visas that the question is about.
+    visas: list[str]
     results: list[RankedChunk]
+    # Chunks about another visa, the closest first. The search never looked at them.
+    other_visas: list[HiddenChunk]
+    # What is wrong with the visa label of a document, if anything.
+    label_problems: list[str]
 
 
 class _Recorder:
@@ -61,10 +68,16 @@ def explain_search(question: str, embedder: Embedder, index: Index) -> SearchRep
 
     vectors = {_key(entry.chunk): entry.vector for entry in index.entries}
     shown = {_key(result.chunk): result for result in results}
+    visas = find_visas(question)
+    other_visas = []
     for entry in index.entries:
         if _key(entry.chunk) in shown:
             continue
-        # The search leaves a chunk out only when a kept one is its translation.
+        score = similarity(recorder.vector, entry.vector)
+        if not is_for(entry.chunk.source, visas):
+            other_visas.append(HiddenChunk(score=score, chunk=entry.chunk))
+            continue
+        # The other chunks are left out only when a kept one is their translation.
         twin = max(
             (
                 result
@@ -74,7 +87,6 @@ def explain_search(question: str, embedder: Embedder, index: Index) -> SearchRep
             ),
             key=lambda result: similarity(vectors[_key(result.chunk)], entry.vector),
         )
-        score = similarity(recorder.vector, entry.vector)
         twin.hidden_translations.append(HiddenChunk(score=score, chunk=entry.chunk))
 
     return SearchReport(
@@ -83,7 +95,14 @@ def explain_search(question: str, embedder: Embedder, index: Index) -> SearchRep
         model=index.model,
         limit=RESULTS,
         total_chunks=len(index.entries),
+        visas=sorted(visas),
         results=results,
+        other_visas=sorted(other_visas, key=lambda hidden: hidden.score, reverse=True),
+        label_problems=[
+            f"{source}: {problem}."
+            for source in sorted({entry.chunk.source for entry in index.entries})
+            if (problem := find_label_problem(source))
+        ],
     )
 
 
