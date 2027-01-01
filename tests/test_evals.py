@@ -5,9 +5,9 @@ from datetime import date
 
 import pytest
 
-from app.extractor import _is_our_question
 from app.llm.base import LLMRateLimited, LLMReply, LLMTimeout
-from app.schemas import TripBrief
+from app.trips.extractor import _is_our_question
+from app.trips.schemas import TripBrief
 from evals.run import (
     SCORED_FIELDS,
     Example,
@@ -170,7 +170,7 @@ def test_answers_are_not_reused_when_something_changed(tmp_path, monkeypatch):
 
     new_prompt = tmp_path / "prompt.txt"
     new_prompt.write_text("new rules", encoding="utf-8")
-    monkeypatch.setattr("app.extractor.PROMPT_FILE", new_prompt)
+    monkeypatch.setattr("app.trips.extractor.PROMPT_FILE", new_prompt)
     assert not SavedRun("fake", path, resume=True).find(labelled)
 
 

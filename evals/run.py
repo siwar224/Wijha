@@ -24,13 +24,13 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
-from app import extractor, schemas
 from app.config import Settings
-from app.extractor import InvalidOutput, extract_brief
 from app.llm.base import LLMClient, LLMError, LLMRateLimited, LLMRejected, LLMReply
 from app.llm.hosted import create_hosted_client
 from app.llm.local import create_local_client
-from app.schemas import Message, TripBrief
+from app.trips import extractor, schemas
+from app.trips.extractor import InvalidOutput, extract_brief
+from app.trips.schemas import Message, TripBrief
 
 MESSAGES_FILE = Path(__file__).parent / "messages.jsonl"
 # The answers of the last run, so that --resume does not pay for them again.

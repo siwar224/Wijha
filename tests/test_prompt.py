@@ -3,10 +3,10 @@ from pathlib import Path
 
 import pytest
 
-from app.schemas import TripBrief
+from app.trips.schemas import TripBrief
 from evals.run import load_examples
 
-PROMPT = Path("app/prompts/extract_v1.txt").read_text(encoding="utf-8")
+PROMPT = Path("app/trips/prompts/extract_v1.txt").read_text(encoding="utf-8")
 
 
 def test_examples_follow_the_schema():

@@ -6,7 +6,8 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.llm.base import LLMRateLimited, LLMRejected, LLMReply, LLMTimeout
-from app.main import app, get_client
+from app.main import app
+from app.trips.api import get_client
 
 COMPLETE = {
     "destination": "Rome",
@@ -92,7 +93,7 @@ def test_rate_limit_tells_the_page_how_long_to_wait(post):
 
 
 def test_missing_key_is_explained(monkeypatch):
-    monkeypatch.setattr("app.main.Settings", lambda: Settings(_env_file=None))
+    monkeypatch.setattr("app.trips.api.Settings", lambda: Settings(_env_file=None))
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     get_client.cache_clear()
 

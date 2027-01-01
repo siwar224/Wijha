@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.schemas import TripBrief
+from app.trips.schemas import TripBrief
 
 
 def test_unsaid_details_stay_empty():
