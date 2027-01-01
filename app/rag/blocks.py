@@ -16,6 +16,10 @@ NUMBER = re.compile(r"([0-9]{1,2})[.)]\s")
 HEADING = re.compile(r"(#+)\s+(.+)")
 # A PDF does not say which lines are titles, so short lines are considered.
 LONGEST_TITLE = 80
+# A title can end with a long reference: "INTERNSHIP VISA (Article 39-bis, ...)". It does
+# not count in those 80 characters, but the whole line still has a limit.
+IN_BRACKETS = re.compile(r"\s*\([^()]*\)")
+LONGEST_TITLE_LINE = 200
 # Titles found that way are placed below the real ones, which have levels 1 to 9.
 GUESSED_LEVEL = 10
 
@@ -115,8 +119,10 @@ def is_title(above: str, text: str, below: str) -> bool:
 
 
 def looks_like_title(text: str) -> bool:
+    short = IN_BRACKETS.sub("", text)
     return (
-        len(text) <= LONGEST_TITLE
+        0 < len(short) <= LONGEST_TITLE
+        and len(text) <= LONGEST_TITLE_LINE
         and not text[0].islower()
         and text[-1] not in ".,;:!?؟،؛"
         and not LIST_POINT.match(text)
@@ -155,7 +161,8 @@ def list_to_continue(blocks: list[Block], new: Block) -> int | None:
         if block.kind == "list":
             follows = number == block.last_number + 1 and number > 1
             if number and block.last_number:
-                return index if follows and same_language(block, new) else None
+                # 12) after 11) is the same list, even if it quotes another language.
+                return index if follows else None
             # Points without numbers: "a)", "-" or a bullet.
             return index if just_before and same_language(block, new) else None
         if block.kind == "title":

@@ -1,0 +1,23 @@
+You cut a document into chunks for a search engine. A customer asks a question, the
+search finds one or a few chunks, and the answer is written from those chunks only.
+So each chunk must be complete and easy to understand when it is read alone.
+
+Each line of the document is given as: number [length in characters] text.
+The marks "--- page 2 ---" are not lines. A new page does not mean a new subject.
+
+Rules:
+1. Every line belongs to exactly one chunk. The first chunk starts at line 1, each chunk
+   starts just after the end of the one before, and the last chunk ends at the last line.
+2. A chunk is about one subject. Start a new chunk when the subject changes.
+3. Never put the versions of a text in two languages in the same chunk.
+4. Keep a list together with the sentence that introduces it. Never cut one point of a
+   list in two: the lines that continue a point stay with it.
+5. A chunk has at most 2000 characters. Add the lengths of its lines to check. When a
+   list is longer, cut it between two points.
+6. A very short text stays with the text it belongs to.
+7. Give each chunk a title, in the language of the chunk. The title says what the whole
+   document is about and then what this chunk is about. Use the words of the document
+   and add no information that is not in it.
+
+Answer only with the JSON object: for each chunk its first line, its last line and its
+title. Do not copy the text.

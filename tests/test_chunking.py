@@ -68,6 +68,28 @@ def test_a_page_header_does_not_cut_a_list():
     assert "5) the document" in chunks[0].text
 
 
+def test_a_point_that_quotes_another_language_keeps_the_list_and_the_title():
+    quote = "3) proof of money (le montant est celui de la table du décret et de la loi);"
+    first = "1) the form for the pass, signed by the visitor and by the owner of the house;"
+    text = f"{first}\n\n2) the photo of the visitor;\n\n{quote}\n\n{points(4, 5)}\n\n{LONG}"
+    chunks = chunk_pages([page(text, 1, [(None, "CITY PASS FOR ALL")])])
+
+    assert [(chunk.language, chunk.title) for chunk in chunks] == [("en", "CITY PASS FOR ALL")] * 2
+    assert quote in chunks[0].text
+    assert "5) the document" in chunks[0].text
+
+
+def test_a_long_reference_in_brackets_does_not_hide_a_title():
+    title = "PASS FOR THE WORKERS (Article 12-bis, paragraph 3 of the Consolidated Law 123/45 of 1998)"
+    sentence = title.replace("(", "").replace(")", "")
+    chunks = chunk_pages([page(f"PASS FOR THE STUDENTS\n{LONG}\n{title}\n{LONG}")])
+    without_title = chunk_pages([page(f"PASS FOR THE STUDENTS\n{LONG}\n{sentence}\n{LONG}")])
+
+    assert len(title) > 80
+    assert [chunk.title for chunk in chunks] == ["PASS FOR THE STUDENTS", title]
+    assert {chunk.title for chunk in without_title} == {"PASS FOR THE STUDENTS"}
+
+
 def test_two_numbered_lists_are_two_chunks():
     chunks = chunk_pages([page(f"For the pass:\n{points(1, 3)}\nFor the card:\n{points(1, 2)}")])
 
