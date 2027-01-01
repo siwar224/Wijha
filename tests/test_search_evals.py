@@ -81,11 +81,15 @@ def test_stops_when_a_question_has_no_label():
 
 
 def test_counts_like_the_example_in_the_explanation():
-    # First, first, third and not in the top 3.
-    hit1, hit3, mrr = measure([1, 1, 3, 7])
+    # First, first, third, and not in the top 3.
+    *hits, mrr = measure([1, 1, 3, 7])
 
-    assert (hit1, hit3) == (2, 3)
+    assert hits == [2, 3, 3]
     assert mrr == pytest.approx(7 / 12)
+
+
+def test_the_fourth_place_counts_for_hit_5_only():
+    assert measure([4, None]) == (0, 0, 1, 0.0)
 
 
 def test_one_of_two_right_chunks_is_enough():
@@ -102,11 +106,11 @@ def test_few_questions_give_a_wide_range():
 def test_the_same_chunks_for_everybody_is_the_score_to_beat():
     results = [result([name], name) for name in ("a", "a", "a", "b", "c", "d")]
 
-    assert without_searching(results) == (3, 5)
+    assert without_searching(results) == (3, 5, 6)
 
 
 def test_a_question_without_answer_is_not_in_the_score():
     report = build_report([result(["a"], "a"), result([], "a")], MODEL)
 
-    assert "| All | 100% (1 of 1) | 100% (1 of 1) | 1.00 |" in report
+    assert "| All | 100% (1 of 1) | 100% (1 of 1) | 100% (1 of 1) | 1.00 |" in report
     assert "visa, but no answer" in report

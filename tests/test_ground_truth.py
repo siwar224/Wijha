@@ -86,11 +86,13 @@ def test_every_fact_must_be_in_the_first_three(files):
     )
     summary = summarize(items)
 
-    assert [len(item.missing) for item in items] == [0, 1, 1]
+    assert [len(item.missing_in(3)) for item in items] == [0, 1, 1]
+    assert [len(item.missing) for item in items] == [0, 0, 0]
+    assert summary.every_question.complete_5 == 3
     assert (summary.every_question.complete, summary.every_question.questions) == (1, 3)
     assert (summary.several_facts.complete, summary.several_facts.questions) == (1, 2)
     assert (summary.several_chunks.complete, summary.several_chunks.questions) == (1, 1)
-    assert (summary.all.hit_1, summary.all.hit_3) == (2, 2)
+    assert (summary.all.hit_1, summary.all.hit_3, summary.all.hit_5) == (2, 2, 3)
 
 
 def test_questions_without_a_chunk_are_not_in_the_score(files):
@@ -131,6 +133,17 @@ def test_running_twice_keeps_the_run_before_the_change(files, tmp_path):
     assert [view.all.hit_1 for view in comparison.runs] == [1, 2]
     assert [view.all.questions for view in comparison.runs] == [2, 2]
     assert [(c.id, c.before, c.after) for c in comparison.changes] == [("b", 2, 1)]
+
+
+def test_another_order_of_the_results_is_a_new_version(files, tmp_path):
+    truth, index = files(question("a", right=[1]))
+    saved = TruthFiles.in_folder(truth, tmp_path)
+    done = run(FakeEmbedder(), truth, index)
+    other = done.model_copy(update={"found": {"a": done.found["a"][::-1]}})
+    save(other, saved)
+    save(done, saved)
+
+    assert [(c.before, c.after) for c in compare(saved).changes] == [(5, 1)]
 
 
 def test_the_report_has_no_text_of_the_questions(files):

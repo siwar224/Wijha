@@ -204,16 +204,16 @@ def test_refuses_an_empty_or_large_upload(client, monkeypatch):
 
 def test_the_search_shows_every_chunk_and_what_was_left_out(client, folders):
     # Chunk 2 says the same as chunk 1 in French. The question is in English.
-    chunks = [chunk(1), chunk(2, "fr"), chunk(3), chunk(4), chunk(5)]
-    vectors = [direction(degrees) for degrees in (10, 5, 50, 60, 70)]
+    chunks = [chunk(1), chunk(2, "fr"), *(chunk(number) for number in range(3, 8))]
+    vectors = [direction(degrees) for degrees in (10, 5, 40, 50, 60, 70, 80)]
     save_index(chunks, vectors, MODEL, folders.index)
 
     report = client.post("/api/searches", json={"question": "What is the price of it?"}).json()
 
     ranks = [(item["chunk"]["number"], item["returned"]) for item in report["results"]]
     assert report["question_tokens"] == 6
-    assert report["tokens"] == [1, 1, 1, 1]
-    assert ranks == [(1, True), (3, True), (4, True), (5, False)]
+    assert report["tokens"] == [1] * 6
+    assert ranks == [(1, True), (3, True), (4, True), (5, True), (6, True), (7, False)]
     [hidden] = report["results"][0]["hidden_translations"]
     assert hidden["chunk"]["number"] == 2
     assert hidden["score"] == pytest.approx(math.cos(math.radians(5)))
@@ -269,7 +269,9 @@ def test_a_run_gives_the_scores_and_the_mistakes(client, small_test):
     report = client.get("/api/evaluation").json()
     details = client.get("/api/evaluation/q1").json()
 
-    assert report["summary"]["all"] == {"questions": 1, "hit_1": 0, "hit_3": 1, "mrr": 0.5}
+    assert report["summary"]["all"] == {
+        "questions": 1, "hit_1": 0, "hit_3": 1, "hit_5": 1, "mrr": 0.5
+    }
     assert [question["verdict"] for question in report["questions"]] == ["in_top", "no_answer"]
     assert [(found["name"], found["label"]) for found in details["found"]] == [
         ("visa 1", None),
@@ -336,7 +338,7 @@ def test_the_ground_truth_shows_the_missing_facts(client, folders, tmp_path):
 
     [item] = report["questions"]
     assert (item["verdict"], item["position"], item["missing"]) == ("in_top", 2, ["age"])
-    assert report["summary"]["several_chunks"] == {"questions": 1, "complete": 0}
+    assert report["summary"]["several_chunks"] == {"questions": 1, "complete": 0, "complete_5": 0}
     assert (report["outdated"], report["edited"]) == (False, False)
 
     # New labels are for the next run: the scores of this one must not move.

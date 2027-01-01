@@ -41,10 +41,11 @@ def find(question, *entries):
     return [result.chunk.text for result in search(question, FakeEmbedder(), index)]
 
 
-def test_gives_the_three_closest_chunks_in_order():
-    entries = [entry("far", 80), entry("second", 30), entry("first", 5), entry("third", 60)]
+def test_gives_the_five_closest_chunks_in_order():
+    degrees = {"far": 80, "second": 20, "first": 5, "fifth": 70, "third": 40, "fourth": 60}
+    entries = [entry(name, angle) for name, angle in degrees.items()]
 
-    assert find(ENGLISH, *entries) == ["first", "second", "third"]
+    assert find(ENGLISH, *entries) == ["first", "second", "third", "fourth", "fifth"]
 
 
 def test_the_score_is_the_cosine_similarity():

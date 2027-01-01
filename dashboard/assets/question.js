@@ -39,7 +39,7 @@ function problem(item) {
   if (item.verdict === "no_answer") return "No chunk answers this question, but the search still gives its closest chunks. It has no minimum score yet.";
   const first = item.found[0]?.label ? "The first chunk is only accepted by some" : "The first chunk does not answer";
   if (item.verdict === "in_top") return `${first}. A right one only comes in position ${item.position}.`;
-  return item.position ? `No right chunk is in the first 3. The best one is in position ${item.position}.` : "No right chunk was found.";
+  return item.position ? `No right chunk is in the first 5. The best one is in position ${item.position}.` : "No right chunk was found.";
 }
 
 function card(found, index) {

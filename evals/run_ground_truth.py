@@ -15,7 +15,7 @@ import sys
 from datetime import UTC, date, datetime
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
 
 from app.config import Settings
 from app.llm.base import LLMError
@@ -40,9 +40,6 @@ from scripts.parse_documents import ROOT
 from scripts.try_embeddings import explain
 
 TRUTH_FILE = ROOT / "ground_truth" / "ground_truth.json"
-# What a search result depends on, apart from the chunks.
-SEARCH_CODE = [ROOT / "app" / "rag" / name for name in ("search.py", "language.py")]
-
 
 class TruthFiles(BaseModel):
     truth: Path
@@ -119,15 +116,11 @@ class Truth(BaseModel):
 
 
 class TruthRun(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
     ran_at: datetime
     model: str
     chunks_fingerprint: str
     # To see later if the questions or the labels changed after the run.
     truth_sha256: str
-    # None for the first run, made before this was saved.
-    search_sha256: str | None = None
     # Question ID -> every chunk with its score, the best first.
     found: dict[str, list[tuple[str, float]]]
 
@@ -136,15 +129,18 @@ class Score(BaseModel):
     questions: int
     hit_1: int
     hit_3: int
+    hit_5: int
     # None for the comparison without a search, which has no order.
     mrr: float | None
 
 
 class Complete(BaseModel):
-    """How often the first 3 chunks together hold every fact of the answer."""
+    """How often the first chunks together hold every fact of the answer."""
 
     questions: int
+    # With the first 3 chunks, then with the first 5.
     complete: int
+    complete_5: int
 
 
 class Summary(BaseModel):
@@ -176,8 +172,11 @@ class Checked:
 
     @property
     def missing(self) -> list[Fact]:
-        """The facts that are in none of the first 3 chunks."""
-        names = {name for name, _ in self.top}
+        """The facts that are in none of the chunks that the search returns."""
+        return self.missing_in(RESULTS)
+
+    def missing_in(self, limit: int) -> list[Fact]:
+        names = {name for name, _ in self.result.found[:limit]}
         return [f for f in self.question.required_facts if names.isdisjoint(f.any_of_chunk_ids)]
 
     @property
@@ -212,8 +211,8 @@ class Comparison(BaseModel):
     changes: list[Change]
 
 
-def sha256(*files: Path) -> str:
-    return hashlib.sha256(b"".join(file.read_bytes() for file in files)).hexdigest()
+def sha256(file: Path) -> str:
+    return hashlib.sha256(file.read_bytes()).hexdigest()
 
 
 def load_truth(file: Path = TRUTH_FILE) -> Truth:
@@ -254,7 +253,6 @@ def run(embedder: Embedder, truth_file: Path, index_file: Path) -> TruthRun:
         model=index.model,
         chunks_fingerprint=labels.chunks_fingerprint,
         truth_sha256=sha256(truth_file),
-        search_sha256=sha256(*SEARCH_CODE),
         found={
             result.question.id: [(_chunk_id(name), score) for name, score in result.found]
             for result in results
@@ -263,16 +261,20 @@ def run(embedder: Embedder, truth_file: Path, index_file: Path) -> TruthRun:
 
 
 def save(done: TruthRun, files: TruthFiles) -> None:
-    """Replace the last run. It becomes the previous one if the chunks or the search changed
-    since, so running twice never erases what "before" was."""
+    """Replace the last run. It becomes the previous one only if the chunks or the order of
+    the results changed since, so running twice never erases what "before" was."""
     if files.run.is_file() and files.used.is_file():
         last = TruthRun.model_validate_json(files.run.read_text(encoding="utf-8"))
-        version = (last.model, last.chunks_fingerprint, last.search_sha256)
-        if version != (done.model, done.chunks_fingerprint, done.search_sha256):
+        if _version(last) != _version(done):
             files.previous_used.write_bytes(files.used.read_bytes())
             files.previous_run.write_bytes(files.run.read_bytes())
     files.used.write_bytes(files.truth.read_bytes())
     files.run.write_text(done.model_dump_json(), encoding="utf-8")
+
+
+def _version(run: TruthRun) -> tuple[str, str, dict[str, list[str]]]:
+    order = {id: [name for name, _ in found] for id, found in run.found.items()}
+    return run.model, run.chunks_fingerprint, order
 
 
 def compare(files: TruthFiles) -> Comparison | None:
@@ -328,7 +330,7 @@ def check(truth: Truth, run: TruthRun) -> list[Checked]:
 def summarize(checked: list[Checked]) -> Summary:
     searchable = [item for item in checked if item.question.group == "searchable"]
     score = _score(searchable)
-    first, top = without_searching([item.result for item in searchable])
+    first, three, five = without_searching([item.result for item in searchable])
     return Summary(
         all=score,
         hit_1_range=likely_range(score.hit_1, score.questions),
@@ -337,7 +339,9 @@ def summarize(checked: list[Checked]) -> Summary:
             language: _score([i for i in searchable if i.question.language == language])
             for language in sorted({item.question.language for item in searchable})
         },
-        same_for_everybody=Score(questions=len(searchable), hit_1=first, hit_3=top, mrr=None),
+        same_for_everybody=Score(
+            questions=len(searchable), hit_1=first, hit_3=three, hit_5=five, mrr=None
+        ),
         every_question=_complete(searchable),
         several_facts=_complete([i for i in searchable if len(i.question.required_facts) > 1]),
         several_chunks=_complete([i for i in searchable if i.question.multiple_chunks_necessary]),
@@ -345,12 +349,16 @@ def summarize(checked: list[Checked]) -> Summary:
 
 
 def _score(items: list[Checked]) -> Score:
-    hit_1, hit_3, mrr = measure([item.position for item in items])
-    return Score(questions=len(items), hit_1=hit_1, hit_3=hit_3, mrr=mrr)
+    hit_1, hit_3, hit_5, mrr = measure([item.position for item in items])
+    return Score(questions=len(items), hit_1=hit_1, hit_3=hit_3, hit_5=hit_5, mrr=mrr)
 
 
 def _complete(items: list[Checked]) -> Complete:
-    return Complete(questions=len(items), complete=sum(not item.missing for item in items))
+    return Complete(
+        questions=len(items),
+        complete=sum(not item.missing_in(3) for item in items),
+        complete_5=sum(not item.missing_in(5) for item in items),
+    )
 
 
 def build_report(
@@ -372,7 +380,7 @@ def build_report(
     rows = [
         ("All", summary.all),
         *summary.languages.items(),
-        ("Same 3 chunks for everybody", summary.same_for_everybody),
+        ("Same chunks for everybody", summary.same_for_everybody),
     ]
     low_1, high_1 = summary.hit_1_range
     low_3, high_3 = summary.hit_3_range
@@ -384,12 +392,12 @@ def build_report(
         "",
         "## Questions with an answer in the chunks",
         "",
-        "| Questions | Hit@1 | Hit@3 | MRR |",
-        "| --- | --- | --- | --- |",
+        "| Questions | Hit@1 | Hit@3 | Hit@5 | MRR |",
+        "| --- | --- | --- | --- | --- |",
     ]
     lines += [
         f"| {title} | {rate(s.hit_1, s.questions)} | {rate(s.hit_3, s.questions)} "
-        f"| {'' if s.mrr is None else f'{s.mrr:.2f}'} |"
+        f"| {rate(s.hit_5, s.questions)} | {'' if s.mrr is None else f'{s.mrr:.2f}'} |"
         for title, s in rows
     ]
     lines += [
@@ -397,13 +405,13 @@ def build_report(
         f"The real Hit@1 is probably between {low_1:.0%} and {high_1:.0%}, and the real Hit@3 "
         f"between {low_3:.0%} and {high_3:.0%}.",
         "",
-        "## Is every needed fact in the first 3 chunks?",
+        "## Is every needed fact in the first chunks?",
         "",
-        "| Questions | Complete |",
-        "| --- | --- |",
+        "| Questions | In the first 3 | In the first 5 |",
+        "| --- | --- | --- |",
     ]
     lines += [
-        f"| {title} | {rate(c.complete, c.questions)} |"
+        f"| {title} | {rate(c.complete, c.questions)} | {rate(c.complete_5, c.questions)} |"
         for title, c in [
             ("All", summary.every_question),
             ("With several facts", summary.several_facts),
@@ -414,7 +422,7 @@ def build_report(
         "",
         "## Mistakes: the right chunk is not first, or a fact is missing",
         "",
-        "| Question | Language | Position | Facts found | Right | First 3 |",
+        "| Question | Language | Position | Facts found | Right | First 5 |",
         "| --- | --- | --- | --- | --- | --- |",
     ]
     for item in checked:
@@ -427,12 +435,12 @@ def build_report(
             )
     if comparison:
         lines += ["", "## Before and after", "", f"{comparison.runs[1].change}.", ""]
-        lines += ["| Version | Hit@1 | Hit@3 | MRR |", "| --- | --- | --- | --- |"]
+        lines += ["| Version | Hit@1 | Hit@3 | Hit@5 | MRR |", "| --- | --- | --- | --- | --- |"]
         for version in comparison.runs:
             s = version.all
             lines.append(
                 f"| {version.chunks} chunks | {rate(s.hit_1, s.questions)} "
-                f"| {rate(s.hit_3, s.questions)} | {s.mrr:.2f} |"
+                f"| {rate(s.hit_3, s.questions)} | {rate(s.hit_5, s.questions)} | {s.mrr:.2f} |"
             )
         lines += ["", "| Question | Position before | Position after |", "| --- | --- | --- |"]
         lines += [
@@ -443,7 +451,7 @@ def build_report(
         ("In the documents, but lost before the search", "not_in_chunks"),
         ("No answer in the documents", "no_answer"),
     ]:
-        lines += ["", f"## {title}", "", "| Question | Language | First 3 |", "| --- | --- | --- |"]
+        lines += ["", f"## {title}", "", "| Question | Language | First 5 |", "| --- | --- | --- |"]
         lines += [
             f"| {item.question.id} | {item.question.language} | {top(item)} |"
             for item in checked

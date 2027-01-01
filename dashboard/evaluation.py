@@ -62,6 +62,7 @@ class Measure(BaseModel):
     questions: int
     hit_1: int
     hit_3: int
+    hit_5: int
     # None for the comparison without a search, which has no order.
     mrr: float | None
 
@@ -100,7 +101,7 @@ class Summary(BaseModel):
     # The same checks as the report of evals/run_search.py.
     without_debatable: Measure
     accepting_debatable: Measure
-    # A fake search that gives the same 3 chunks to everybody. A real one must do better.
+    # A fake search that gives the same chunks to everybody. A real one must do better.
     same_for_everybody: Measure
 
 
@@ -216,7 +217,7 @@ def summarize(results: list[Result], run: SavedRun, index: Index | None) -> Summ
         return None
     total = _measure([result.position for result in answered])
     accepting = [r for r in results if r.label.right or r.label.also_possible]
-    first, top = without_searching(answered)
+    first, three, five = without_searching(answered)
     return Summary(
         ran_at=run.ran_at,
         model=run.model,
@@ -232,13 +233,17 @@ def summarize(results: list[Result], run: SavedRun, index: Index | None) -> Summ
         accepting_debatable=_measure(
             [r.position_of(r.label.right + r.label.also_possible) for r in accepting]
         ),
-        same_for_everybody=Measure(questions=len(answered), hit_1=first, hit_3=top, mrr=None),
+        same_for_everybody=Measure(
+            questions=len(answered), hit_1=first, hit_3=three, hit_5=five, mrr=None
+        ),
     )
 
 
 def _measure(positions: list[int | None]) -> Measure:
-    hit_1, hit_3, mrr = measure(positions)
-    return Measure(questions=len(positions), hit_1=hit_1, hit_3=hit_3, mrr=mrr)
+    hit_1, hit_3, hit_5, mrr = measure(positions)
+    return Measure(
+        questions=len(positions), hit_1=hit_1, hit_3=hit_3, hit_5=hit_5, mrr=mrr
+    )
 
 
 def find_verdict(result: Result) -> str:

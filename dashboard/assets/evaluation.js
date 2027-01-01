@@ -50,14 +50,15 @@ function scores(summary) {
     stats(
       stat("Hit@1: right chunk first", percent(all.hit_1 / all.questions), `${all.hit_1} of ${all.questions}. ${range(one)}.`, all.hit_1 / all.questions),
       stat("Hit@3: right chunk in the first 3", percent(all.hit_3 / all.questions), `${all.hit_3} of ${all.questions}. ${range(three)}.`, all.hit_3 / all.questions),
-      stat("MRR: how high the right chunk is", all.mrr.toFixed(2), "1 means always first.", all.mrr)),
+      stat("Hit@5: right chunk in the first 5", percent(all.hit_5 / all.questions), `${all.hit_5} of ${all.questions}. The search gives back 5 chunks.`, all.hit_5 / all.questions),
+      stat("MRR: how high in the first 3", all.mrr.toFixed(2), "1 means always first.", all.mrr)),
     h("div", { class: "card flush" }, h("div", { class: "card-head" }, h("h2", {}, "Scores in detail"), h("p", { class: "muted small" }, `Run on ${date(summary.ran_at)} with ${summary.model}`)),
       measures([
         ["All questions with an answer", all],
         ...Object.entries(summary.languages).map(([code, item]) => [language(code), item]),
         ["Without the debatable labels", summary.without_debatable],
         ["Accepting the debatable chunks too", summary.accepting_debatable],
-        ["Same 3 chunks for everybody, without searching", summary.same_for_everybody],
+        ["Same chunks for everybody, without searching", summary.same_for_everybody],
       ]),
       h("p", { class: "muted small foot" }, "The last line is a fake search. It shows how easy the test is: a good search must do clearly better.")));
 }
@@ -66,9 +67,9 @@ const rate = (hits, total) => total ? `${percent(hits / total)} (${hits} of ${to
 
 function measures(rows) {
   return h("div", { class: "scroll" }, h("table", {},
-    h("thead", {}, h("tr", {}, ["Questions", "Hit@1", "Hit@3", "MRR"].map((name) => h("th", { scope: "col" }, name)))),
+    h("thead", {}, h("tr", {}, ["Questions", "Hit@1", "Hit@3", "Hit@5", "MRR"].map((name) => h("th", { scope: "col" }, name)))),
     h("tbody", {}, rows.map(([name, item]) => h("tr", {}, h("td", {}, name),
-      h("td", { class: "number nowrap" }, rate(item.hit_1, item.questions)), h("td", { class: "number nowrap" }, rate(item.hit_3, item.questions)),
+      h("td", { class: "number nowrap" }, rate(item.hit_1, item.questions)), h("td", { class: "number nowrap" }, rate(item.hit_3, item.questions)), h("td", { class: "number nowrap" }, rate(item.hit_5, item.questions)),
       h("td", { class: "number" }, item.mrr?.toFixed(2) ?? "Does not apply"))))));
 }
 
@@ -78,12 +79,12 @@ function beforeAfter({ runs, changes }, link = questionLink) {
   const [before, after] = runs.slice(-2);
   const better = changes.filter((item) => rank(item.after) < rank(item.before));
   const row = (name, old, now) => h("tr", {}, h("td", {}, name),
-    ["hit_1", "hit_3"].flatMap((key) => [h("td", { class: "number nowrap" }, rate(old[key], old.questions)), h("td", { class: "number nowrap" }, rate(now[key], now.questions))]),
+    ["hit_1", "hit_3", "hit_5"].flatMap((key) => [h("td", { class: "number nowrap" }, rate(old[key], old.questions)), h("td", { class: "number nowrap" }, rate(now[key], now.questions))]),
     h("td", { class: "number" }, old.mrr.toFixed(2)), h("td", { class: "number" }, now.mrr.toFixed(2)));
   return h("section", { class: "card flush" },
     h("div", { class: "card-head" }, h("h2", {}, "Before and after the last change"), h("p", { class: "muted small" }, after.change ?? "The change was not described")),
     h("div", { class: "scroll" }, h("table", {},
-      h("thead", {}, h("tr", {}, ["Questions", "Hit@1 before", "Hit@1 after", "Hit@3 before", "Hit@3 after", "MRR before", "MRR after"].map((name) => h("th", { scope: "col" }, name)))),
+      h("thead", {}, h("tr", {}, ["Questions", "Hit@1 before", "Hit@1 after", "Hit@3 before", "Hit@3 after", "Hit@5 before", "Hit@5 after", "MRR before", "MRR after"].map((name) => h("th", { scope: "col" }, name)))),
       h("tbody", {}, row("All", before.all, after.all), Object.keys(after.languages).map((code) => row(language(code), before.languages[code], after.languages[code]))))),
     h("div", { class: "foot" },
       h("p", { class: "muted small" }, `Before: ${day(before.ran_on)}, ${count(before.chunks, "chunk")}. After: ${day(after.ran_on)}, ${count(after.chunks, "chunk")}.`),
@@ -129,6 +130,6 @@ function table(questions, documents) {
   return h("section", { class: "card flush" },
     h("div", { class: "card-head" }, h("h2", {}, "Questions"), h("div", { class: "filters" }, search, filter), total),
     h("div", { class: "scroll" }, h("table", {},
-      h("thead", {}, h("tr", {}, ["ID", "Question", "Language", "Result", "Expected", "First 3 found", "Best score"].map((name) => h("th", { scope: "col" }, name)))), rows)),
+      h("thead", {}, h("tr", {}, ["ID", "Question", "Language", "Result", "Expected", "First 5 found", "Best score"].map((name) => h("th", { scope: "col" }, name)))), rows)),
     h("p", { class: "muted small foot" }, "Right chunks are in bold. Short names: ", Object.entries(documents).map(([name, file]) => `${name} = ${file}`).join("; "), "."));
 }

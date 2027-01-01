@@ -55,7 +55,7 @@ class TruthView(BaseModel):
     expected_answer: str
     note: str
     facts: int
-    # What the first 3 chunks do not say.
+    # What the chunks given back do not say.
     missing: list[str]
     right: list[str]
     top: list[FoundChunk]

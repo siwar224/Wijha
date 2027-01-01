@@ -15,7 +15,7 @@ from app.rag.schemas import Chunk
 from app.rag.store import Entry, Index
 
 # How many chunks a search gives back.
-RESULTS = 3
+RESULTS = 5
 # From this score, two chunks of one document in two languages are translations of each
 # other. On the first 3 documents, real translations score 0.93 or more, others 0.79 or less.
 SAME_CONTENT = 0.88

@@ -42,18 +42,19 @@ export async function groundTruth(measures, beforeAfter, reload) {
     stats(
       stat("Hit@1: right chunk first", percent(all.hit_1 / all.questions), `${all.hit_1} of ${all.questions}. ${range(one)}.`, all.hit_1 / all.questions),
       stat("Hit@3: right chunk in the first 3", percent(all.hit_3 / all.questions), `${all.hit_3} of ${all.questions}. ${range(three)}.`, all.hit_3 / all.questions),
-      stat("MRR: how high the right chunk is", all.mrr.toFixed(2), "1 means always first.", all.mrr),
-      stat("Every needed fact in the first 3", percent(every.complete / every.questions), `${every.complete} of ${every.questions}.`, every.complete / every.questions)),
+      stat("Hit@5: right chunk in the first 5", percent(all.hit_5 / all.questions), `${all.hit_5} of ${all.questions}. The search gives back 5 chunks.`, all.hit_5 / all.questions),
+      stat("MRR: how high in the first 3", all.mrr.toFixed(2), "1 means always first.", all.mrr),
+      stat("Every needed fact in the first 5", percent(every.complete_5 / every.questions), `${every.complete_5} of ${every.questions}. In the first 3: ${every.complete} of ${every.questions}.`, every.complete_5 / every.questions)),
     h("div", { class: "card flush" },
       h("div", { class: "card-head" }, h("h2", {}, "Scores in detail"), h("p", { class: "muted small" }, `Run on ${date(report.ran_at)} with ${report.model}`)),
       measures([
         ["All questions with an answer", all],
         ...Object.entries(languages).map(([code, item]) => [language(code), item]),
-        ["Same 3 chunks for everybody, without searching", same],
+        ["Same chunks for everybody, without searching", same],
       ]),
       h("div", { class: "foot" }, facts([
-        ["Questions with several facts, all found", rate(several.complete, several.questions)],
-        ["Questions that need several chunks, all found", rate(spread.complete, spread.questions)],
+        ["Questions with several facts, all found", rate(several.complete_5, several.questions)],
+        ["Questions that need several chunks, all found", rate(spread.complete_5, spread.questions)],
         ["Lost before the search", group("not_in_chunks") === 0 ? "None" : `${count(group("not_in_chunks"), "question")}: the answer is in the original document but in no chunk. The whole system fails here, not the order of the results.`],
         ["No answer in the documents", `${count(group("no_answer"), "question")}: the right reply is "I don't know". The search has no way to say it yet.`],
       ]))),
@@ -111,10 +112,10 @@ function open(item) {
       ["Result", h("div", {}, result(item))],
       ["Expected answer", item.expected_answer],
       ["Right chunks", item.right.join(", ") || "None"],
-      ["Not in the first 3", item.missing.join("; ") || "Nothing is missing"],
+      ["Not in the first 5", item.missing.join("; ") || "Nothing is missing"],
       ["Note", item.note || null],
     ]),
-    h("div", {}, h("h3", {}, "First 3 chunks found"), h("div", { class: "context" }, item.top.map((found, index) => h("article", {},
+    h("div", {}, h("h3", {}, "First 5 chunks found"), h("div", { class: "context" }, item.top.map((found, index) => h("article", {},
       h("header", {}, h("h3", {}, `${index + 1}. ${found.id}`), h("div", { class: "actions" }, found.right ? badge("good", "Right") : badge("", "Not an answer"), score(found.score))),
       found.text ? h("div", { class: "text", dir: "auto" }, found.text) : h("p", { class: "muted" }, "The chunks changed after the run, so the text is not shown."))))));
 }
